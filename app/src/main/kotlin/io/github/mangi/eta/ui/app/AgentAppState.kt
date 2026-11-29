@@ -165,6 +165,8 @@ internal class AgentAppState(
     private var conversationCategoryIds: Map<String, String> = emptyMap()
     /** 「在分类下新建会话」时暂存，会话真正落库后归入该分类。 */
     private var pendingNewConversationCategoryId: String? = null
+    /** 点「分类 + 新建」那一刻已存在的会话 id；只有不在这个集合里的新会话才吃 pending 分类。 */
+    private var pendingNewConversationBaseIds: Set<String> = emptySet()
 
     var homeState by mutableStateOf(
         selectedConversationId?.let(conversationsById::get) ?: emptyChatState(defaultReasoningEffort(null))
@@ -2259,7 +2261,14 @@ internal class AgentAppState(
 
     /** 新建会话并预置分类：会话真正落库后自动归入该分类。 */
     fun createConversationInCategory(categoryId: String?) {
-        pendingNewConversationCategoryId = categoryId
+        pendingNewConversationCategoryId = categoryId?.takeIf { it.isNotBlank() }
+        // 记下当前所有会话 id：之后只有「不在其中」的新会话才会被归入分类，
+        // 避免点了分类 + 又切回旧会话发消息时把它误塞进这个分类。
+        pendingNewConversationBaseIds = if (pendingNewConversationCategoryId == null) {
+            emptySet()
+        } else {
+            conversationsById.keys.toSet()
+        }
         createConversation()
     }
 
@@ -2278,7 +2287,15 @@ internal class AgentAppState(
     private suspend fun applyPendingCategoryIfNeeded(selected: String?) {
         val pending = pendingNewConversationCategoryId ?: return
         if (selected.isNullOrBlank()) return
+        val baseIds = pendingNewConversationBaseIds
+        if (selected in baseIds) {
+            // 落库的是点「+」之前就存在的会话，不是这次新建的：丢掉 pending，别误归类。
+            pendingNewConversationCategoryId = null
+            pendingNewConversationBaseIds = emptySet()
+            return
+        }
         pendingNewConversationCategoryId = null
+        pendingNewConversationBaseIds = emptySet()
         runCatching { conversationDao().assignCategory(listOf(selected), pending) }
         reloadConversationCategories()
     }

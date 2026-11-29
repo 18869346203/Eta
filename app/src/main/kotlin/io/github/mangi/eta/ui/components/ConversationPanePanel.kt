@@ -197,8 +197,12 @@ internal fun ConversationPanePanel(
     var showManageCategory by remember { mutableStateOf(false) }
     var renamingCategoryId by remember { mutableStateOf<String?>(null) }
     var renameCategoryText by remember { mutableStateOf("") }
-    val groups = remember(state.conversations, state.categories) {
-        state.conversations.groupForDrawer(state.categories)
+    // 搜索态不展示空分类标题，其余情况空分类也要露出，否则没法用分类右侧「+」新建。
+    val groups = remember(state.conversations, state.categories, isSearching) {
+        state.conversations.groupForDrawer(
+            categories = state.categories,
+            includeEmptyCategories = !isSearching,
+        )
     }
     val containerColor = conversationPaneContainerColor()
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
@@ -276,7 +280,7 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
-                            if (state.conversations.isEmpty()) {
+                            if (groups.isEmpty()) {
                                 item(key = "pane_empty_conversations") {
                                     EmptyConversations(isSearching = isSearching)
                                 }
@@ -308,6 +312,13 @@ internal fun ConversationPanePanel(
                                         )
                                     }
                                     if (collapsed) return@forEachIndexed
+                                    if (group.items.isEmpty() && categoryId != null) {
+                                        item(key = "section-empty-$sectionKey") {
+                                            EmptyCategoryHint(
+                                                onNewConversation = { onNewConversationInCategory(categoryId) },
+                                            )
+                                        }
+                                    }
                                     items(
                                         items = group.items,
                                         key = { it.id },
@@ -1137,14 +1148,21 @@ private fun ConversationSectionHeader(
             )
         }
         if (onNewConversationInSection != null) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = "在此分类下新建会话",
+            // 分类行右侧「+」：点一下在这个分类下开新会话并自动归属。
+            Box(
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onNewConversationInSection),
-                tint = titleColor,
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "在此分类下新建会话",
+                    modifier = Modifier.size(18.dp),
+                    tint = titleColor,
+                )
+            }
         }
     }
 }
@@ -1567,6 +1585,31 @@ private fun EmptyConversations(isSearching: Boolean) {
     }
 }
 
+/** 空分类展开后的一行提示，点一下直接在该分类下开新会话。 */
+@Composable
+private fun EmptyCategoryHint(onNewConversation: () -> Unit) {
+    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val color = if (isCoui) CouiPageDefaults.themeColors().summary
+    else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val horizontalInset = ConversationPanelMetrics.PaneHorizontalPadding +
+        ConversationPanelMetrics.RowHorizontalPadding
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = horizontalInset + 18.dp, end = horizontalInset, top = 2.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(ConversationPanelMetrics.RowCornerRadius))
+            .clickable(role = Role.Button, onClick = onNewConversation)
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "该分类还没有会话，点这里新建",
+            color = color.copy(alpha = 0.8f),
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 12.sp),
+        )
+    }
+}
+
 private data class ConversationDrawerGroup(
     val section: ConversationDrawerSection,
     val items: List<ConversationSummaryUi>,
@@ -1599,32 +1642,64 @@ private fun ConversationDrawerGroup.localizedLabel(): String = when (val value =
     is ConversationDrawerSection.Dated -> value.label
 }
 
+/**
+ * 侧栏分组：
+ * 1. 置顶永远最前，不归入任何分类；
+ * 2. 之后按分类顺序（sortOrder）逐个列出，空分类也保留——否则刚建完分类在侧栏看不到，
+ *    也没法用分类右侧的「+」往里开新会话；
+ * 3. 最后是未分类（或被删分类遗留）的会话，按「今天 → 更早」分段。
+ *
+ * [includeEmptyCategories] 搜索态传 false，避免没命中的分类占一排空标题。
+ */
 private fun List<ConversationSummaryUi>.groupForDrawer(
     categories: List<ConversationCategoryUi> = emptyList(),
+    includeEmptyCategories: Boolean = true,
 ): List<ConversationDrawerGroup> {
-    if (isEmpty()) return emptyList()
+    val knownIds = categories.mapTo(mutableSetOf()) { it.id }
+    val pinned = filter { it.isPinned }
+    val rest = filterNot { it.isPinned }
     val groups = mutableListOf<ConversationDrawerGroup>()
 
-    // 置顶永远在最前，且不进任何分类分组。
-    val pinned = filter { it.isPinned }
+    if (categories.isNotEmpty()) {
+        if (pinned.isNotEmpty()) {
+            groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
+        }
+        val byCategory = rest
+            .filter { conversation -> conversation.categoryId?.let { it in knownIds } == true }
+            .groupBy { it.categoryId }
+        categories
+            .sortedWith(compareBy({ it.sortOrder }, { it.name }))
+            .forEach { category ->
+                val items = byCategory[category.id].orEmpty()
+                if (items.isNotEmpty() || includeEmptyCategories) {
+                    groups += ConversationDrawerGroup(
+                        section = ConversationDrawerSection.Category(category.id, category.name),
+                        items = items,
+                    )
+                }
+            }
+        // 未分类 + 指向已删除分类的孤儿会话，一起落到时间分段。
+        appendTimeSections(
+            rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } != true },
+            groups,
+        )
+        return groups
+    }
+
+    if (isEmpty()) return emptyList()
     if (pinned.isNotEmpty()) {
         groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
     }
+    appendTimeSections(rest, groups)
+    return groups
+}
 
-    // 按分类分组：分类顺序跟随 categories（sortOrder），空分类不占位。
-    val byCategory = filterNot { it.isPinned }.groupBy { it.categoryId }
-    categories.forEach { category ->
-        val items = byCategory[category.id].orEmpty()
-        if (items.isNotEmpty()) {
-            groups += ConversationDrawerGroup(
-                section = ConversationDrawerSection.Category(category.id, category.name),
-                items = items,
-            )
-        }
-    }
-
-    // 未分类会话仍按「今天 → 更早」分段。
-    for (conversation in byCategory[null].orEmpty()) {
+/** 未分类会话按「今天 → 更早」追加，相邻同段合并。 */
+private fun appendTimeSections(
+    conversations: List<ConversationSummaryUi>,
+    groups: MutableList<ConversationDrawerGroup>,
+) {
+    for (conversation in conversations) {
         val section = conversation.drawerSection()
         val last = groups.lastOrNull()
         if (last?.section == section) {
@@ -1633,7 +1708,6 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
             groups += ConversationDrawerGroup(section = section, items = listOf(conversation))
         }
     }
-    return groups
 }
 
 private fun ConversationSummaryUi.drawerSection(): ConversationDrawerSection = when {
