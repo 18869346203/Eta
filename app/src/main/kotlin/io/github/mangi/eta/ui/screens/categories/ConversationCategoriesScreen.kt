@@ -198,7 +198,6 @@ internal fun ConversationCategoriesScreen(
                         },
                     )
                 }
-            }
                 if (category.id in expandedIds) {
                     val inside = conversations
                         .filter { it.categoryId == category.id }
@@ -224,6 +223,7 @@ internal fun ConversationCategoriesScreen(
                         }
                     }
                 }
+            }
         }
 
         CouiPageBottomSpacer()
@@ -297,7 +297,6 @@ internal fun ConversationCategoriesScreen(
                             }
                         }
                     }
-                }
                     if (category.id in expandedIds) {
                         val inside = conversations
                             .filter { it.categoryId == category.id }
@@ -321,6 +320,7 @@ internal fun ConversationCategoriesScreen(
                             }
                         }
                     }
+                }
             }
             item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
         }
