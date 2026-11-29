@@ -40,6 +40,7 @@ import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
 import io.github.mangi.eta.ui.components.coui.CouiSettingsIcon
 import io.github.mangi.eta.ui.model.ConversationCategoryUi
+import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -65,6 +66,10 @@ private val CategoryIconColor = Color(0xFF4285F4)
 @Composable
 internal fun ConversationCategoriesScreen(
     categories: List<ConversationCategoryUi>,
+    /** 全量会话，用于展开分类时列出其下会话。 */
+    conversations: List<ConversationSummaryUi> = emptyList(),
+    /** 点会话跳转；空实现时展开只做只读展示。 */
+    onOpenConversation: (String) -> Unit = {},
     onBack: () -> Unit,
     onCreate: (String) -> Unit,
     onRename: (String, String) -> Unit,
@@ -75,6 +80,8 @@ internal fun ConversationCategoriesScreen(
     var creating by remember { mutableStateOf(false) }
     var renamingId by remember { mutableStateOf<String?>(null) }
     var renamingName by remember { mutableStateOf("") }
+    // 展开的分类：展开后列出该分类下的会话。
+    var expandedIds by remember { mutableStateOf(emptySet<String>()) }
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> CouiScaffoldPage(title = "会话分类", onBack = onBack, scrollState = scrollState) {
@@ -114,6 +121,29 @@ internal fun ConversationCategoriesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
+                                val expanded = category.id in expandedIds
+                                IconAction(
+                                    enabled = true,
+                                    description = if (expanded) "收起" else "展开",
+                                    onClick = {
+                                        expandedIds = if (expanded) {
+                                            expandedIds - category.id
+                                        } else {
+                                            expandedIds + category.id
+                                        }
+                                    },
+                                ) { tint ->
+                                    Icon(
+                                        imageVector = if (expanded) {
+                                            Icons.Rounded.KeyboardArrowUp
+                                        } else {
+                                            Icons.Rounded.KeyboardArrowDown
+                                        },
+                                        contentDescription = if (expanded) "收起" else "展开",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = tint,
+                                    )
+                                }
                                 IconAction(
                                     enabled = index > 0,
                                     description = "上移",
@@ -169,6 +199,31 @@ internal fun ConversationCategoriesScreen(
                     )
                 }
             }
+                if (category.id in expandedIds) {
+                    val inside = conversations
+                        .filter { it.categoryId == category.id }
+                        .sortedByDescending { it.updatedAtMillis }
+                    if (inside.isEmpty()) {
+                        item(key = "empty-" + category.id) {
+                            CouiPreference(
+                                title = "这个分类还没有会话",
+                                summary = "点右侧新建，新建的对话会自动归到这里。",
+                                showChevron = false,
+                            )
+                        }
+                    } else {
+                        inside.forEach { conversation ->
+                            item(key = conversation.id) {
+                                CouiPreference(
+                                    title = conversation.title,
+                                    summary = conversation.preview,
+                                    showChevron = true,
+                                    onClick = { onOpenConversation(conversation.id) },
+                                )
+                            }
+                        }
+                    }
+                }
         }
 
         CouiPageBottomSpacer()
@@ -214,6 +269,17 @@ internal fun ConversationCategoriesScreen(
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                             }
+                            val expandedMiuix = category.id in expandedIds
+                            MiuixIconAction(enabled = true, description = if (expandedMiuix) "收起" else "展开", onClick = {
+                                expandedIds = if (expandedMiuix) expandedIds - category.id else expandedIds + category.id
+                            }) { tint ->
+                                Icon(
+                                    imageVector = if (expandedMiuix) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = if (expandedMiuix) "收起" else "展开",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = tint,
+                                )
+                            }
                             MiuixIconAction(enabled = index > 0, description = "上移", onClick = { onMove(category.id, -1) }) { tint ->
                                 Icon(Icons.Rounded.KeyboardArrowUp, "上移", Modifier.size(18.dp), tint = tint)
                             }
@@ -232,6 +298,29 @@ internal fun ConversationCategoriesScreen(
                         }
                     }
                 }
+                    if (category.id in expandedIds) {
+                        val inside = conversations
+                            .filter { it.categoryId == category.id }
+                            .sortedByDescending { it.updatedAtMillis }
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            if (inside.isEmpty()) {
+                                Text(
+                                    text = "这个分类还没有会话",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                )
+                            } else {
+                                inside.forEach { conversation ->
+                                    ArrowPreference(
+                                        title = conversation.title,
+                                        summary = conversation.preview,
+                                        onClick = { onOpenConversation(conversation.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
             }
             item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
         }

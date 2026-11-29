@@ -1611,10 +1611,20 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
         groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
     }
 
-    // 分类不再切分会话列表：它是侧栏工作台里的一行入口。
-    // 会话统一按「置顶 → 今天 → 更早」分组。
-    for (conversation in this) {
-        if (conversation.isPinned) continue
+    // 按分类分组：分类顺序跟随 categories（sortOrder），空分类不占位。
+    val byCategory = filterNot { it.isPinned }.groupBy { it.categoryId }
+    categories.forEach { category ->
+        val items = byCategory[category.id].orEmpty()
+        if (items.isNotEmpty()) {
+            groups += ConversationDrawerGroup(
+                section = ConversationDrawerSection.Category(category.id, category.name),
+                items = items,
+            )
+        }
+    }
+
+    // 未分类会话仍按「今天 → 更早」分段。
+    for (conversation in byCategory[null].orEmpty()) {
         val section = conversation.drawerSection()
         val last = groups.lastOrNull()
         if (last?.section == section) {

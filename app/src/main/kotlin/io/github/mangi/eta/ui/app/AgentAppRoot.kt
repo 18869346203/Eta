@@ -629,6 +629,11 @@ fun AgentAppRoot(
                     entry<AppRoute.ConversationCategories>(swipeDismiss = activeSwipeDismiss) {
                         ConversationCategoriesScreen(
                             categories = agentState.conversationPaneState.categories,
+                            conversations = agentState.conversationPaneState.conversations,
+                            onOpenConversation = { id ->
+                                selectConversation(id)
+                                popRoute()
+                            },
                             onBack = ::popRoute,
                             onCreate = { agentState.createConversationCategory(it) },
                             onRename = { id, name -> agentState.renameConversationCategory(id, name) },
