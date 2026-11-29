@@ -197,11 +197,11 @@ internal fun ConversationPanePanel(
     var showManageCategory by remember { mutableStateOf(false) }
     var renamingCategoryId by remember { mutableStateOf<String?>(null) }
     var renameCategoryText by remember { mutableStateOf("") }
-    // 搜索态不展示空分类标题，其余情况空分类也要露出，否则没法用分类右侧「+」新建。
-    val groups = remember(state.conversations, state.categories, isSearching) {
+    // 分类里没有会话就不在侧栏占位（用户口径）；空分类请到「分类」页管理。
+    val groups = remember(state.conversations, state.categories) {
         state.conversations.groupForDrawer(
             categories = state.categories,
-            includeEmptyCategories = !isSearching,
+            includeEmptyCategories = false,
         )
     }
     val containerColor = conversationPaneContainerColor()
@@ -312,13 +312,6 @@ internal fun ConversationPanePanel(
                                         )
                                     }
                                     if (collapsed) return@forEachIndexed
-                                    if (group.items.isEmpty() && categoryId != null) {
-                                        item(key = "section-empty-$sectionKey") {
-                                            EmptyCategoryHint(
-                                                onNewConversation = { onNewConversationInCategory(categoryId) },
-                                            )
-                                        }
-                                    }
                                     items(
                                         items = group.items,
                                         key = { it.id },
@@ -1585,31 +1578,6 @@ private fun EmptyConversations(isSearching: Boolean) {
     }
 }
 
-/** 空分类展开后的一行提示，点一下直接在该分类下开新会话。 */
-@Composable
-private fun EmptyCategoryHint(onNewConversation: () -> Unit) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val color = if (isCoui) CouiPageDefaults.themeColors().summary
-    else MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val horizontalInset = ConversationPanelMetrics.PaneHorizontalPadding +
-        ConversationPanelMetrics.RowHorizontalPadding
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = horizontalInset + 18.dp, end = horizontalInset, top = 2.dp, bottom = 6.dp)
-            .clip(RoundedCornerShape(ConversationPanelMetrics.RowCornerRadius))
-            .clickable(role = Role.Button, onClick = onNewConversation)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "该分类还没有会话，点这里新建",
-            color = color.copy(alpha = 0.8f),
-            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 12.sp),
-        )
-    }
-}
-
 private data class ConversationDrawerGroup(
     val section: ConversationDrawerSection,
     val items: List<ConversationSummaryUi>,
@@ -1645,15 +1613,14 @@ private fun ConversationDrawerGroup.localizedLabel(): String = when (val value =
 /**
  * 侧栏分组：
  * 1. 置顶永远最前，不归入任何分类；
- * 2. 之后按分类顺序（sortOrder）逐个列出，空分类也保留——否则刚建完分类在侧栏看不到，
- *    也没法用分类右侧的「+」往里开新会话；
+ * 2. 之后按分类顺序（sortOrder）逐个列出，**分类里没有会话就不占位**；
  * 3. 最后是未分类（或被删分类遗留）的会话，按「今天 → 更早」分段。
  *
- * [includeEmptyCategories] 搜索态传 false，避免没命中的分类占一排空标题。
+ * [includeEmptyCategories] 只作为调试开关，正式界面传 false。
  */
 private fun List<ConversationSummaryUi>.groupForDrawer(
     categories: List<ConversationCategoryUi> = emptyList(),
-    includeEmptyCategories: Boolean = true,
+    includeEmptyCategories: Boolean = false,
 ): List<ConversationDrawerGroup> {
     val knownIds = categories.mapTo(mutableSetOf()) { it.id }
     val pinned = filter { it.isPinned }
