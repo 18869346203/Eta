@@ -3,8 +3,82 @@
 记录本 fork 相对上游 `Mangi-11/Eta` 的全部改动。每条按「现象 → 定位 → 改动」写，
 失败的尝试也保留，便于回溯。时间线倒序，最新的在最上面。
 
-版本号规则：`versionName = 3.4.4-fork.N`，`versionCode = 2026112100 + N`。
+版本号规则：`versionName = 3.5-fork.N`，`versionCode = 2026113000 + N`。
 签名固定（RSA 4096，见 `mariusarva/eta-signing`）。
+
+---
+
+## fork.13（2026-11-29）侧栏：分类里没有会话就不占位
+
+**用户口径**：分类下没会话时不要在侧栏留一个空标题，只显示有内容的分组。
+
+**改动**（`ui/components/ConversationPanePanel.kt`）：
+
+1. `groupForDrawer(categories, includeEmptyCategories = false)` 固定不产出空分类组；
+2. 删除 fork.12 加过的「该分类还没有会话，点这里新建」提示行与 `EmptyCategoryHint` 组件；
+3. 空态判断保留在 `groups.isEmpty()`（零会话时走 `EmptyConversations`）；
+4. KDoc 同步。
+
+**保留**：分类按 `sortOrder → name` 排序；未分类与「指向已删分类」的孤儿会话统一落到
+「今天 / 更早」时间分段（`appendTimeSections`，旧实现只取 `byCategory[null]`，
+分类被删后其会话会从侧栏消失）；分类行右侧「+」热区 30dp；
+`createConversationInCategory` 的基线会话 id 防误套。
+
+产物：`Eta-v3.5-fork.13+f94185b.apk`（23,981,253 B，
+SHA-256 `54f10ed5…cb720c`），commit `4d672d6`，run `46266269325`。
+
+---
+
+## fork.12（2026-11-29，同日回收）侧栏分类常驻 + 分类右侧「+」新建自动归类
+
+参照 `Oo0520/Eta-por` 的侧栏实现：建过分类就按「置顶 → 各分类 → 未分类」分组，
+空分类也露出，分类标题可折叠，标题右侧「+」在该分类下开新会话。
+
+**空分类露出这一条被 fork.13 按用户口径回收**，其余保留：
+
+- `groupForDrawer` 按 `sortOrder` 排序，置顶独立成组，不进任何分类；
+- 分类行右侧「+」热区 18dp → 30dp（原来只有图标本身可点，命中率极低）；
+- `AgentAppState`：`createConversationInCategory` 记录点击瞬间已存在的会话 id 集合
+  `pendingNewConversationBaseIds`，`applyPendingCategoryIfNeeded` 只在落库会话
+  不在该集合内时才归类。**修的是**：点了分类「+」又切回旧会话发消息，
+  旧会话会被 `pendingNewConversationCategoryId` 塞进那个分类。
+
+产物：`Eta-v3.5-fork.12+f94185b.apk`，commit `4399446`，run `46264413980`（发布版已删）。
+
+---
+
+## fork.11（2026-11-27）侧栏按分类分组 + 分类页可展开
+
+侧栏分类能力本来就在代码里（`ConversationDrawerSection.Category`、
+`ConversationSectionHeader(collapsible)`、`onNewConversationInCategory` 调用点全都在），
+只是 `groupForDrawer` 被停用、会话仍按时间分组。恢复后：
+
+- 侧栏：置顶 → 各分类（按 `sortOrder`，空分类不占位）→ 未分类按「今天 / 更早」；
+- 分类页每行最前加展开 / 收起箭头（原来的上下箭头是排序），展开列出该分类会话，
+  按 `updatedAtMillis` 倒序，可点击跳转；
+- 分类页新增 `conversations` / `onOpenConversation` 参数，从 `conversationPaneState` 接入。
+
+构建踩坑一次：`item` 被插到 `CouiPreferenceGroup`（`CardListGroupScope`）
+与 MIUIX `item` 的 Composable lambda 之外，Kotlin 报作用域错误，移进正确作用域后通过。
+
+产物：`Eta-v3.5-fork.11+f94185b.apk`，commit `f6d329b`，run `46261712510`（测试包已删）。
+
+---
+
+## fork.10（2026-11-27）上游同步
+
+对照上游 11-28 两个提交：
+
+- `33be0314`：删 `assets/builtin_skills/self-improving-agent/`、manifest 移除条目、
+  `skill-creator/SKILL.md` 换上游版，`SkillRuntime` 加 retired 内置技能清理 +
+  `syncBuiltinSkillFileIfChanged`；
+- `1a36a162` 核心部分：删 `ui/components/SearchSuggestionsView.kt` 与其测试、
+  `ChatMessageItem` 移除渲染点。**`SearchSuggestionsPayload` 保留**（纯校验，无 WebView 依赖）。
+
+未做：`CitationFormatter` 引用来源统一。它是架构级改动（`CitationSource` 结构化 +
+AgentLoop 收集 + UI 渲染 + 13 个测试），与本 fork 已改的 AgentLoop 冲突面大，单独排期。
+
+产物：`Eta-v3.5-fork.10+f94185b.apk`，commit `1c3aeab`，run `46208491638`。
 
 ---
 
