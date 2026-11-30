@@ -147,12 +147,12 @@
   <string name="route_model_providers">Model providers</string>
   <string name="route_provider_details">Provider details</string>
   <string name="route_new_provider">New provider</string>
-  <string name="settings_group_model_chat">Models & Chat</string>
+  <string name="settings_group_model_chat">Models &amp; Chat</string>
   <string name="settings_group_capabilities">Capabilities</string>
-  <string name="settings_group_tools_exec">Tools & Execution</string>
+  <string name="settings_group_tools_exec">Tools &amp; Execution</string>
   <string name="settings_group_permissions_alive">Permissions</string>
-  <string name="settings_group_appearance">Appearance & Interaction</string>
-  <string name="settings_group_account_data">Account & Data</string>
+  <string name="settings_group_appearance">Appearance &amp; Interaction</string>
+  <string name="settings_group_account_data">Account &amp; Data</string>
   <string name="settings_group_diagnostics">Diagnostics</string>
   <string name="settings_general">General</string>
   <string name="appearance_title">Appearance &amp; Theme</string>
