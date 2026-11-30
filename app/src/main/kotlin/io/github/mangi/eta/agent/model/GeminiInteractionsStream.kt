@@ -382,10 +382,6 @@ internal class GeminiInteractionsStream(
                 R.string.provider_err_gemini_unsupported_output,
                 "Gemini 返回了当前不支持的输出类型。",
             )
-            "GEMINI_SEARCH_SUGGESTIONS_LIMIT" -> AppStrings.get(
-                R.string.provider_err_gemini_search_suggestions_limit,
-                "Gemini 搜索建议超过展示容量限制。",
-            )
             else -> AppStrings.get(
                 R.string.provider_err_gemini_stream_invalid,
                 "Gemini 流式响应格式无效或超过容量限制。",

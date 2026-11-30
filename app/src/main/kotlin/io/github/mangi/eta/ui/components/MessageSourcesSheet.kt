@@ -34,10 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
@@ -95,7 +97,7 @@ internal fun MessageSourcesPill(
             tint = contentTint.copy(alpha = 0.78f),
         )
         Text(
-            text = "${sources.size} 个来源",
+            text = stringResource(R.string.chat_sources_pill, sources.size),
             style = MiuixTheme.textStyles.footnote1.copy(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -112,7 +114,7 @@ internal fun MessageSourcesPill(
         )
     }
 
-    val title = "参考来源 · ${sources.size}"
+    val title = stringResource(R.string.chat_sources_sheet_title, sources.size)
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> CouiBottomSheet(
             show = showSheet,
@@ -204,7 +206,7 @@ private fun MessageSourcesSheetContent(sources: List<MessageSourceUi>) {
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.chat_sources_open_desc),
                     modifier = Modifier.size(15.dp),
                     tint = secondary.copy(alpha = 0.6f),
                 )
@@ -227,6 +229,10 @@ private fun openSource(context: android.content.Context, url: String) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "没有可打开该链接的应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            context.getString(R.string.chat_sources_open_failed),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 }

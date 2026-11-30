@@ -1,5 +1,10 @@
 package io.github.mangi.eta.ui.app
 
+import io.github.mangi.eta.ui.model.toMessageSourceUi
+import io.github.mangi.eta.ui.model.toCitationSource
+import io.github.mangi.eta.ui.model.MessageSourceUi
+import io.github.mangi.eta.agent.model.format.CitationSource
+import io.github.mangi.eta.agent.model.format.CitationFormatter
 import android.content.Context
 import io.github.mangi.eta.config.Prefs
 import android.util.JsonReader
@@ -446,6 +451,7 @@ internal object AgentConversationStore {
                         ttftSteps = usage?.ttftSteps,
                         decodeMs = usage?.decodeMs,
                         decodeTokens = usage?.decodeTokens,
+                        sourcesJson = sources.toSourcesJsonString(),
                     )
                 }
             }
@@ -523,6 +529,7 @@ internal object AgentConversationStore {
                 content = content,
                 isStreaming = false,
                 renderMarkdown = renderMarkdown ?: true,
+                sources = sourcesJson.toSourceList(),
                 usage = TokenUsageUi(
                     contextTokens = contextTokens,
                     inputTokens = inputTokens,
@@ -619,6 +626,37 @@ internal object AgentConversationStore {
                 }
             }
         }.getOrDefault(emptyList())
+
+    /** 来源列表序列化成 JSON；空列表存 `[]`，避免每行都写冗余字段。 */
+    private fun List<MessageSourceUi>.toSourcesJsonString(): String =
+        if (isEmpty()) "[]" else JSONArray().also { array ->
+            forEach { source -> array.put(source.toCitationSource().toJson()) }
+        }.toString()
+
+    /**
+     * 反序列化来源；坏数据一律降级成空列表，绝不让一条脏记录拖垮整个会话加载。
+     * 这里同样走一遍 [CitationFormatter.normalize]，与跨进程解码保持一致的过滤规则。
+     */
+    private fun String.toSourceList(): List<MessageSourceUi> =
+        runCatching {
+            val array = JSONArray(this)
+            val raw = buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        CitationSource(
+                            url = item.optString("url"),
+                            title = item.optString("title"),
+                        ),
+                    )
+                }
+            }
+            CitationFormatter.normalize(raw).map { it.toMessageSourceUi() }
+        }.getOrDefault(emptyList())
+
+    private fun CitationSource.toJson(): JSONObject = JSONObject()
+        .put("url", url)
+        .put("title", title)
 
     private fun List<ConversationMessageEntity>.toLegacyHistory(): List<AgentModelClient.ConversationMessage> =
         mapNotNull { message ->

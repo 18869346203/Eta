@@ -153,4 +153,6 @@ internal data class ConversationMessageEntity(
     @ColumnInfo(name = "result_summary") val resultSummary: String? = null,
     @ColumnInfo(name = "image_count") val imageCount: Int = 0,
     @ColumnInfo(name = "tools_json") val toolsJson: String = "[]",
+    /** 参考来源（CitationSource 列表的 JSON）；空数组表示这条回答没有引用网页。 */
+    @ColumnInfo(name = "sources_json", defaultValue = "'[]'") val sourcesJson: String = "[]",
 )

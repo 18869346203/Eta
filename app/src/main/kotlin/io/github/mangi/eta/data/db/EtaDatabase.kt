@@ -29,7 +29,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 31,
+    version = 32,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -79,6 +79,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
+                        MIGRATION_31_32,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -367,6 +368,21 @@ internal abstract class EtaDatabase : RoomDatabase() {
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS index_conversations_category_id ON conversations (category_id)"
             )
+        }
+
+        /**
+         * 31 → 32：给消息表加参考来源列。
+         *
+         * 上游在 30 → 31 里做这件事，但 fork 的 30 → 31 被「补 Vertex 配置列 + 建定时任务表」
+         * 占用了，所以这里单开一版。`runCatching` 是为了兼容那些被
+         * `fallbackToDestructiveMigration` 重建过、已经带该列的表。
+         */
+        internal val MIGRATION_31_32 = Migration(31, 32) { database ->
+            runCatching {
+                database.execSQL(
+                    "ALTER TABLE conversation_messages ADD COLUMN sources_json TEXT NOT NULL DEFAULT '[]'"
+                )
+            }
         }
 
         private fun createTextChunkCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {

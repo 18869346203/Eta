@@ -36,7 +36,7 @@ class AgentConversationPersistenceTest {
     }
 
     @Test
-    fun sourcesStayInLoadedConversationAndNeverReachMessageStorage() = runBlocking {
+    fun sourcesSurvivePersistenceButAreDroppedOnUnload() = runBlocking {
         val message = AgentMessageUi(
             "search-answer",
             "正文与引用",
@@ -46,9 +46,27 @@ class AgentConversationPersistenceTest {
         AgentConversationPersistence().save(context, snapshot(mapOf("search" to conversation)))
         val restored = AgentConversationStore.loadAllMessages(context, "search").filterIsInstance<AgentMessageUi>().single()
         assertEquals(message.content, restored.content)
-        assertTrue(restored.sources.isEmpty())
+        // 来源随消息落库，重进会话仍能看到来源胶囊。
+        assertEquals(listOf("https://example.test/a"), restored.sources.map { it.url })
+        assertEquals(listOf("来源 A"), restored.sources.map { it.title })
+        // 但会话被卸载（内存回收）时只保留正文摘要，来源不再占用内存。
         val unloaded = AgentConversationStore.unloadConversation(conversation)
         assertTrue((unloaded.messages.single() as AgentMessageUi).sources.isEmpty())
+    }
+
+    @Test
+    fun malformedSourcesJsonFallsBackToEmptyInsteadOfFailingTheLoad() = runBlocking {
+        val message = AgentMessageUi("broken-sources", "正文")
+        val conversation = state("broken").copy(messages = listOf(message))
+        AgentConversationPersistence().save(context, snapshot(mapOf("broken" to conversation)))
+        // 直接把列改成坏 JSON，模拟旧版本写入或磁盘损坏。
+        EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
+            "UPDATE conversation_messages SET sources_json = 'not-a-json' WHERE id = 'broken-sources'"
+        )
+        val restored = AgentConversationStore.loadAllMessages(context, "broken")
+            .filterIsInstance<AgentMessageUi>().single()
+        assertEquals("正文", restored.content)
+        assertTrue(restored.sources.isEmpty())
     }
 
     @Test
