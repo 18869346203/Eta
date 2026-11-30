@@ -32,6 +32,8 @@ internal object OpenAiRequestMessages {
                     remove("_eta_message_id")
                     remove("_eta_character_profile")
                     remove("_eta_assistant_screen_context")
+                    // 兜底：绕过历史构造直接进来的消息也去掉空 reasoning_content。
+                    if (optString("reasoning_content").isBlank()) remove("reasoning_content")
                 })
             }
         }

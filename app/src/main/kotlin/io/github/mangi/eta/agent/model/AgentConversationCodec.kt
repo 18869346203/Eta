@@ -141,8 +141,11 @@ internal object AgentConversationCodec {
                         },
                     )
                 }
-                if (source.has("reasoning_content") && !source.isNull("reasoning_content")) {
-                    message.put("reasoning_content", source.optString("reasoning_content"))
+                // 只有非空白思考内容才写进历史：严格校验的 OpenAI 兼容端点（如 Mistral）
+                // 不接受空串 reasoning_content，会直接 422 extra_forbidden。
+                val reasoning = source.optString("reasoning_content")
+                if (reasoning.isNotBlank()) {
+                    message.put("reasoning_content", reasoning)
                 }
                 ResponsesEphemeralState.copyOutputItems(source, message)
                 AnthropicEphemeralState.copyContentBlocks(source, message)

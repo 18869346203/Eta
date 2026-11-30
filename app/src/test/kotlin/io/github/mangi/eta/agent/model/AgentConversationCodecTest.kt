@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.model.provider.openai.ResponsesEphemeralState
 import io.github.mangi.eta.agent.runtime.AgentLegacyConversationProjection
 import org.json.JSONArray
 import org.json.JSONObject
@@ -107,6 +108,97 @@ class AgentConversationCodecTest {
         assertTrue(encoded.length > 96_000)
         assertEquals(messages, decoded)
         assertEquals("继续处理最新任务", decoded.last().content)
+    }
+
+    @Test
+    fun assistantHistoryOmitsBlankReasoningContent() {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "hello")
+            .put("reasoning_content", "")
+
+        val history = AgentConversationCodec.assistantHistoryMessage(assistant, emptyList())
+
+        assertFalse(history.has("reasoning_content"))
+    }
+
+    @Test
+    fun assistantHistoryOmitsWhitespaceOnlyReasoningContent() {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "hello")
+            .put("reasoning_content", "  \n ")
+
+        val history = AgentConversationCodec.assistantHistoryMessage(assistant, emptyList())
+
+        assertFalse(history.has("reasoning_content"))
+    }
+
+    @Test
+    fun assistantHistoryOmitsNullReasoningContent() {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "hello")
+            .put("reasoning_content", JSONObject.NULL)
+
+        val history = AgentConversationCodec.assistantHistoryMessage(assistant, emptyList())
+
+        assertFalse(history.has("reasoning_content"))
+    }
+
+    @Test
+    fun assistantHistoryPreservesNonBlankReasoningContent() {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "hello")
+            .put("reasoning_content", "先分析")
+
+        val history = AgentConversationCodec.assistantHistoryMessage(assistant, emptyList())
+
+        assertEquals("先分析", history.getString("reasoning_content"))
+    }
+
+    private fun strictEndpointHistory(reasoning: Any?): JSONArray {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "hello")
+        if (reasoning != null) assistant.put("reasoning_content", reasoning)
+        return JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "hi"))
+            .put(AgentConversationCodec.assistantHistoryMessage(assistant, emptyList()))
+            .put(JSONObject().put("role", "user").put("content", "again"))
+    }
+
+    @Test
+    fun chatCompletionsRequestOmitsBlankReasoningContent() {
+        val request = OpenAiRequestMessages.forChatCompletions(strictEndpointHistory(""))
+
+        assertFalse(request.getJSONObject(1).has("reasoning_content"))
+    }
+
+    @Test
+    fun chatCompletionsRequestDropsBlankReasoningFromRawHistory() {
+        // 兜底路径：不经过 assistantHistoryMessage，直接塞进来的空 reasoning 也要被移除。
+        val history = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "hi"))
+            .put(
+                JSONObject()
+                    .put("role", "assistant")
+                    .put("content", "hello")
+                    .put("reasoning_content", "")
+            )
+            .put(JSONObject().put("role", "user").put("content", "again"))
+
+        val request = OpenAiRequestMessages.forChatCompletions(history)
+
+        assertFalse(request.getJSONObject(1).has("reasoning_content"))
+    }
+
+    @Test
+    fun chatCompletionsRequestPreservesNonBlankReasoningContent() {
+        val request = OpenAiRequestMessages.forChatCompletions(strictEndpointHistory("先分析"))
+
+        assertEquals("先分析", request.getJSONObject(1).getString("reasoning_content"))
     }
 
     @Test
