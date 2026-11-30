@@ -90,8 +90,18 @@ internal abstract class EtaDatabase : RoomDatabase() {
                     .also { instance = it }
             }
 
-        /** 当前 schema 版本，与 [EtaDatabase.version] 必须同步。 */
-        private const val DB_VERSION = 31
+        /**
+         * 当前 schema 版本。
+         *
+         * **不要再手写常量**：fork.22 就因为这里漏改（`version` 升到 32 但常量还是 31），
+         * 每次启动都误判「需要迁移」，白复制一份 240MB 的库到 `files/db-snapshot`，
+         * 按 `SNAPSHOT_KEEP` 滚动后多占约 700MB。直接读 Room 注解上的版本，
+         * 两者物理上不可能再不一致。
+         */
+        private val DB_VERSION: Int = EtaDatabase::class.java
+            .getAnnotation(androidx.room.Database::class.java)
+            ?.version
+            ?: error("EtaDatabase 缺少 @Database 注解")
 
         /** 迁移前快照保留份数。 */
         private const val SNAPSHOT_KEEP = 3
