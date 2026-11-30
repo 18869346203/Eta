@@ -8,6 +8,26 @@
 
 ---
 
+## fork.16（2026-11-30）侧栏分组折叠状态持久化
+
+**现象**：侧栏的分类 / 时间分组默认展开，用户折叠后离开再回来又全部展开——`collapsedSections`
+是 `remember { mutableStateOf(emptySet()) }` 的临时状态，进程重建或组合重进即丢。
+
+**改法**（`ui/components/ConversationPanePanel.kt`）：
+
+- 初值读 `Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS`（StringSet），缺省空集 = 全展开；
+- 切换时写回本地偏好，并注册 `OnSharedPreferenceChangeListener`，
+  多窗口 / 多入口同时打开侧栏时状态同步；
+- `onToggleSection(sectionKey)` 收敛切换逻辑，渲染处只调它。
+
+section key 沿用 `ConversationDrawerSection.key()`：`category-<id>` / `pinned` / `today` /
+`dated-<label>`，所以分类改名不影响折叠记录，删分类后遗留的 key 不会命中任何分组（无害）。
+
+产物：`Eta-v3.5-fork.16+f94185b.apk`（23,989,333 B，
+SHA-256 `dab81259…57a2`），commit `379c346`，run `46336314881`。
+
+---
+
 ## fork.15（2026-11-30）修切换 COUI 主题闪退；定时任务「+」每次都弹快速任务
 
 ### 切换 UI 样式闪退
