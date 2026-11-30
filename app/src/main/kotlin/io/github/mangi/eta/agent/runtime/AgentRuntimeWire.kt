@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.agent.model.format.CitationFormatter
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 
@@ -999,7 +1001,7 @@ internal object AgentRuntimeWire {
             contentChars = bundle.getInt("content_chars"),
             replacementContent = bundle.getString("replacement_content"),
             elapsedMs = bundle.optionalLong("elapsed_ms"),
-            sources = bundle.getString("sources_json")?.let(::decodeCitationSources).orEmpty(),
+            sources = decodeCitationSources(bundle.getString("sources_json")),
         )
 
         "assistant_received" -> AgentEvent.AssistantReceived(

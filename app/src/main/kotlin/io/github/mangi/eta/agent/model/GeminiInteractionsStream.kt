@@ -232,7 +232,6 @@ internal class GeminiInteractionsStream(
         if (!usage.isEmpty) onEvent(ProviderEvent.Usage(usage))
         if (status == "incomplete" || status == "budget_exceeded") {
             // 明确的预算终态不能作为成功回答，也不能按网络中断重试或执行已生成的工具调用。
-            emitSuggestions(JSONObject())
             throw AgentModelFailure(
                 "MODEL_OUTPUT_LIMIT",
                 false,
@@ -269,7 +268,7 @@ internal class GeminiInteractionsStream(
         for (state in steps.values) {
             rawSteps.put(state.step)
             when (state.type) {
-                "model_output" -> texts += formattedText(state.step.getJSONArray("content"))
+                "model_output" -> texts += plainText(state.step.getJSONArray("content"))
                 "thought" -> thoughts += plainText(state.step.getJSONArray("summary"))
             }
         }
