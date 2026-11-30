@@ -8,6 +8,68 @@
 
 ---
 
+## fork.15（2026-11-30）修切换 COUI 主题闪退；定时任务「+」每次都弹快速任务
+
+### 切换 UI 样式闪退
+
+**现象**：设置 → 外观与主题里切到 COUI（或切回 MIUIX），应用闪退一下。
+
+崩溃栈（logcat -b crash，08:45:17 与 08:45:34 各一次，PID 3687 / 14921）：
+
+```
+FATAL EXCEPTION: main
+Process: io.github.mangi.eta
+java.lang.IllegalStateException: Cannot read CompositionLocal because the Modifier node is not currently attached.
+  at ... (Compose ui node)
+  at ... k20.onMeasure
+  at android.view.View.measure
+```
+
+**定位**：`AgentAppTheme` 用 `movableContentOf` 把同一棵内容树从 Miuix 宿主移到 COUI 宿主，
+这样能保留导航栈与页面状态。但 COUI 的 `overScrollVertical`、Miuix 的
+`layerBackdrop` / `scrollEndHaptic` 都是 `Modifier.Node`，会在 measure 阶段用
+`currentValueOf` 读 `LocalDensity` / `LocalWindowInfo` / `LocalMaterialBackdrop`。
+树一移，旧节点 detach 与下一次 measure 之间有空档，读到未 attach 的节点就抛异常。
+
+**改法**：样式变化时先把内容树整棵移出 composition，等一帧让所有节点完成 detach，
+再挂到新样式宿主。`movableContentOf` 保留 remember 状态，只多一帧空白。
+
+```kotlin
+var mountedStyle by remember { mutableStateOf(appearance.uiStyle) }
+var contentMounted by remember { mutableStateOf(true) }
+LaunchedEffect(appearance.uiStyle) {
+    if (appearance.uiStyle == mountedStyle) return@LaunchedEffect
+    contentMounted = false
+    withFrameNanos { }
+    mountedStyle = appearance.uiStyle
+    withFrameNanos { }
+    contentMounted = true
+}
+val effectiveStyle = mountedStyle
+```
+
+`LocalUiStyle`、`themedMiuixColors` 与两个宿主分支都改用 `effectiveStyle`，
+`contentMounted == false` 时渲染空 `Box`。
+
+### 定时任务「+」每次都弹快速任务
+
+**现象**：加过一条任务后，再点「+」直接进空白编辑器，快速任务（模板）列表不再出现
+——原来那组列表只在 `tasks.isEmpty()` 时渲染。
+
+**改法**：两个「+」（COUI `CouiTopAppBarIconButton` / MIUIX `MiuixTopBarActionButton`）
+改为 `showPresetPicker = true`，弹底部选择面板：
+
+- COUI：`CouiBottomSheet`
+- MIUIX：`GlassBottomSheet`
+- 列出 `ScheduledTaskPresets.all` 全部模板，末尾补「空白任务」兜底（从零自己配）
+- 新增三语字符串 `scheduled_new_picker_title` / `scheduled_new_blank_title` /
+  `scheduled_new_blank_subtitle`
+
+产物：`Eta-v3.5-fork.15+f94185b.apk`（23,988,433 B，
+SHA-256 `5d240513…1752d`），commit `2402c5f`，run `46333521393`。
+
+---
+
 ## fork.14（2026-11-30）设置页 8 组重排 + 分组可折叠；侧栏控制台可自定义
 
 ### 设置页按功能重排（方案 A）
