@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -561,8 +562,14 @@ private fun UserMessageBubble(
     ) {
         if (uiStyle == AppearanceUiStyle.COUI && !assistantOverlay) {
             val couiDark = CouiTheme.isDark
-            val couiBubbleBg = if (couiDark) Color(0xFF202634) else Color(0xFFEEF2FA)
             val couiColors = CouiPageDefaults.themeColors()
+            // 用户气泡底色：表面色向主题强调色混合，保证不透明且与对话背景明显区分；
+            // 深色下混得更多（否则深色表面本来就深，气泡会糊进背景）。
+            val couiBubbleBg = lerp(
+                CouiTheme.colorScheme.cardBackground,
+                couiColors.accent,
+                if (couiDark) 0.26f else 0.16f,
+            )
             val destructiveColor = CouiTheme.colorScheme.error
             val copyText = stringResource(R.string.ui_copy_4edd1d)
             val editText = stringResource(R.string.ui_edit_a7f814)
@@ -622,7 +629,11 @@ private fun UserMessageBubble(
                                     if (isEditing) {
                                         Modifier.border(1.dp, couiColors.accent, UserBubbleShape)
                                     } else {
-                                        Modifier
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = couiColors.accent.copy(alpha = if (couiDark) 0.42f else 0.30f),
+                                            shape = UserBubbleShape,
+                                        )
                                     },
                                 )
                                 .combinedClickable(
@@ -736,9 +747,22 @@ private fun UserMessageBubble(
                                     color = if (assistantOverlay) {
                                         overlayBubbleColor
                                     } else {
-                                        MiuixTheme.colorScheme.surfaceContainerHigh
+                                        miuixUserBubbleColor(isDark)
                                     },
                                     shape = bubbleShape,
+                                )
+                                .then(
+                                    if (!assistantOverlay && !isEditing) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = MiuixTheme.colorScheme.primary.copy(
+                                                alpha = if (isDark) 0.42f else 0.28f,
+                                            ),
+                                            shape = bubbleShape,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
                                 )
                                 .then(
                                     if (isEditing) {
@@ -769,6 +793,22 @@ private fun UserMessageBubble(
             }
         }
     }
+}
+
+/**
+ * MIUIX 用户气泡底色：表面容器色向主题主色混合。
+ *
+ * 原来直接用 `surfaceContainerHigh`，与对话背景只差一档叠加色，浅色主题下几乎看不出来。
+ * 混入主色后既有明确色相又保持不透明，深色下比例更高以免糊进深背景。
+ */
+@Composable
+private fun miuixUserBubbleColor(isDark: Boolean): Color {
+    val scheme = MiuixTheme.colorScheme
+    return lerp(
+        scheme.surfaceContainerHigh,
+        scheme.primary,
+        if (isDark) 0.24f else 0.14f,
+    )
 }
 
 /** 单行时左侧呈完整半胶囊弧度，右下角保留利落的 4dp 对话收角。 */
