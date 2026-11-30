@@ -194,8 +194,35 @@ internal fun ConversationPanePanel(
     val isSearching = query.isNotBlank()
     var showCreateCategory by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
-    // 会话列表按时间分组，分组标题可手动折叠。
-    var collapsedSections by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 分组折叠状态：默认展开，用户折叠/展开后写本地偏好，下次进侧栏保持上次样子。
+    val sectionPrefs = remember { Prefs.localAgentPreferences() }
+    var collapsedSections by remember(sectionPrefs) {
+        mutableStateOf(
+            sectionPrefs?.getStringSet(Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS, emptySet())
+                ?: emptySet(),
+        )
+    }
+    DisposableEffect(sectionPrefs) {
+        val target = sectionPrefs ?: return@DisposableEffect onDispose {}
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key == Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS) {
+                collapsedSections = changed.getStringSet(key, emptySet()) ?: emptySet()
+            }
+        }
+        target.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { target.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val onToggleSection: (String) -> Unit = { sectionKey ->
+        val next = if (sectionKey in collapsedSections) {
+            collapsedSections - sectionKey
+        } else {
+            collapsedSections + sectionKey
+        }
+        collapsedSections = next
+        sectionPrefs?.edit()
+            ?.putStringSet(Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS, next)
+            ?.apply()
+    }
     var selecting by remember { mutableStateOf(false) }
     val selectedConversationIds = remember { mutableStateMapOf<String, Boolean>() }
     var showMoveDialog by remember { mutableStateOf(false) }
@@ -303,13 +330,7 @@ internal fun ConversationPanePanel(
                                             hasWorkbenchAbove = !isSearching,
                                             collapsed = collapsed,
                                             collapsible = true,
-                                            onToggleCollapse = {
-                                                collapsedSections = if (collapsed) {
-                                                    collapsedSet - sectionKey
-                                                } else {
-                                                    collapsedSet + sectionKey
-                                                }
-                                            },
+                                            onToggleCollapse = { onToggleSection(sectionKey) },
                                             onNewConversationInSection = if (categoryId != null) {
                                                 { onNewConversationInCategory(categoryId) }
                                             } else {
