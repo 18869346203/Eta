@@ -148,6 +148,8 @@
   <string name="route_model_providers">模型提供商</string>
   <string name="route_provider_details">Provider 详情</string>
   <string name="route_new_provider">新建提供商</string>
+  <string name="conversation_section_time_bucket">按时间分组</string>
+  <string name="conversation_section_category_bucket">按名称分组</string>
   <string name="settings_group_model_chat">模型与对话</string>
   <string name="settings_group_capabilities">能力扩展</string>
   <string name="settings_group_tools_exec">工具与执行</string>

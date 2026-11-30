@@ -147,6 +147,8 @@
   <string name="route_model_providers">Model providers</string>
   <string name="route_provider_details">Provider details</string>
   <string name="route_new_provider">New provider</string>
+  <string name="conversation_section_time_bucket">By time</string>
+  <string name="conversation_section_category_bucket">By name</string>
   <string name="settings_group_model_chat">Models &amp; Chat</string>
   <string name="settings_group_capabilities">Capabilities</string>
   <string name="settings_group_tools_exec">Tools &amp; Execution</string>

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -198,15 +199,18 @@ internal fun ConversationPanePanel(
     val sectionPrefs = remember { Prefs.localAgentPreferences() }
     var collapsedSections by remember(sectionPrefs) {
         mutableStateOf(
-            sectionPrefs?.getStringSet(Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS, emptySet())
-                ?: emptySet(),
+            sectionPrefs?.getStringSet(
+                Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS,
+                DEFAULT_COLLAPSED_SECTIONS,
+            ) ?: DEFAULT_COLLAPSED_SECTIONS,
         )
     }
     DisposableEffect(sectionPrefs) {
         val target = sectionPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
             if (key == Prefs.Keys.AGENT_SIDEBAR_COLLAPSED_SECTIONS) {
-                collapsedSections = changed.getStringSet(key, emptySet()) ?: emptySet()
+                collapsedSections = changed.getStringSet(key, DEFAULT_COLLAPSED_SECTIONS)
+                    ?: DEFAULT_COLLAPSED_SECTIONS
             }
         }
         target.registerOnSharedPreferenceChangeListener(listener)
@@ -318,11 +322,14 @@ internal fun ConversationPanePanel(
                                     EmptyConversations(isSearching = isSearching)
                                 }
                             } else {
+                                // 顶层：置顶 / 按分类 / 按时间；后两者展开后才是具体分类与日期。
                                 groups.forEachIndexed { groupIndex, group ->
                                     val sectionKey = group.section.key()
-                                    val collapsedSet = collapsedSections
-                                    val collapsed = sectionKey in collapsedSet
+                                    val collapsed = sectionKey in collapsedSections
                                     val categoryId = (group.section as? ConversationDrawerSection.Category)?.id
+                                    val isNested = group.section is ConversationDrawerSection.Category ||
+                                        group.section is ConversationDrawerSection.Today ||
+                                        group.section is ConversationDrawerSection.Dated
                                     item(key = "section-$sectionKey") {
                                         ConversationSectionHeader(
                                             group = group,
@@ -330,6 +337,7 @@ internal fun ConversationPanePanel(
                                             hasWorkbenchAbove = !isSearching,
                                             collapsed = collapsed,
                                             collapsible = true,
+                                            nested = isNested,
                                             onToggleCollapse = { onToggleSection(sectionKey) },
                                             onNewConversationInSection = if (categoryId != null) {
                                                 { onNewConversationInCategory(categoryId) }
@@ -339,36 +347,22 @@ internal fun ConversationPanePanel(
                                         )
                                     }
                                     if (collapsed) return@forEachIndexed
-                                    items(
-                                        items = group.items,
-                                        key = { it.id },
-                                    ) { conversation ->
-                                        ConversationHistoryRow(
-                                            conversation = conversation,
-                                            selected = if (selecting) {
-                                                selectedConversationIds[conversation.id] == true
-                                            } else {
-                                                conversation.id == state.selectedConversationId
-                                            },
-                                            miuixBackdrop = miuixBackdrop,
-                                            onClick = {
-                                                if (selecting) {
-                                                    if (selectedConversationIds[conversation.id] == true) {
-                                                        selectedConversationIds.remove(conversation.id)
-                                                    } else {
-                                                        selectedConversationIds[conversation.id] = true
-                                                    }
-                                                } else {
-                                                    onConversationSelected(conversation.id)
-                                                }
-                                            },
-                                            onTogglePin = { onConversationTogglePin(conversation) },
-                                            onRename = { onConversationRename(conversation) },
-                                            onExport = { onConversationExport(conversation) },
-                                            onDelete = { onConversationDelete(conversation) },
-                                            onMoveToCategory = { moveConversationTarget = conversation },
-                                        )
-                                    }
+                                    appendConversationRows(
+                                        group = group,
+                                        selecting = selecting,
+                                        selectedConversationIds = selectedConversationIds,
+                                        selectedConversationId = state.selectedConversationId,
+                                        collapsedSections = collapsedSections,
+                                        onToggleSection = onToggleSection,
+                                        onNewConversationInCategory = onNewConversationInCategory,
+                                        miuixBackdrop = miuixBackdrop,
+                                        onConversationSelected = onConversationSelected,
+                                        onConversationTogglePin = onConversationTogglePin,
+                                        onConversationRename = onConversationRename,
+                                        onConversationExport = onConversationExport,
+                                        onConversationDelete = onConversationDelete,
+                                        onMoveRequested = { moveConversationTarget = it },
+                                    )
                                 }
                             }
                         }
@@ -1226,18 +1220,23 @@ private fun ConversationSectionHeader(
     collapsible: Boolean,
     onToggleCollapse: () -> Unit,
     onNewConversationInSection: (() -> Unit)?,
+    /** 二级分组（分类 / 日期）：标题缩进一级、字号略小，与顶层容器区分开。 */
+    nested: Boolean = false,
 ) {
     val label = group.localizedLabel()
     val topPadding = when {
+        nested -> ConversationPanelMetrics.SectionBottomPadding
         isFirstSection && hasWorkbenchAbove -> ConversationPanelMetrics.FirstSectionTopPadding
         isFirstSection -> 8.dp
         else -> ConversationPanelMetrics.SectionTopPadding
     }
     val horizontalInset = ConversationPanelMetrics.PaneHorizontalPadding +
-        ConversationPanelMetrics.RowHorizontalPadding
+        ConversationPanelMetrics.RowHorizontalPadding +
+        (if (nested) 14.dp else 0.dp)
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val titleColor = if (isCoui) CouiPageDefaults.themeColors().summary
     else MiuixTheme.colorScheme.onBackgroundVariant
+    val countText = if (group.totalCount > 0) "  " + group.totalCount else ""
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1266,7 +1265,7 @@ private fun ConversationSectionHeader(
         }
         if (isCoui) {
             CouiText(
-                text = label + if (group.items.isNotEmpty()) "  " + group.items.size else "",
+                text = label + countText,
                 kind = CouiTextKind.GroupTitle,
                 color = titleColor,
                 modifier = Modifier
@@ -1277,7 +1276,7 @@ private fun ConversationSectionHeader(
             )
         } else {
             Text(
-                text = label + if (group.items.isNotEmpty()) "  " + group.items.size else "",
+                text = label + countText,
                 style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Medium,
                 color = titleColor,
@@ -1725,16 +1724,29 @@ private fun EmptyConversations(isSearching: Boolean) {
     }
 }
 
+/** 首次进入时默认收起的顶层容器：把分类与时间两棵树各收成一行。 */
+private val DEFAULT_COLLAPSED_SECTIONS: Set<String> = setOf("category-bucket", "time-bucket")
+
 private data class ConversationDrawerGroup(
     val section: ConversationDrawerSection,
     val items: List<ConversationSummaryUi>,
-)
+    /** 二级分组：目前只有「按时间分组」用它装 今天 / 昨天 / 周六 … */
+    val children: List<ConversationDrawerGroup> = emptyList(),
+) {
+    /** 本级 + 所有子级的会话总数，用于标题右侧计数。 */
+    val totalCount: Int
+        get() = items.size + children.sumOf { it.totalCount }
+}
 
 private sealed interface ConversationDrawerSection {
     data class Category(val id: String, val name: String) : ConversationDrawerSection
     data object Pinned : ConversationDrawerSection
     data object Today : ConversationDrawerSection
     data class Dated(val label: String) : ConversationDrawerSection
+    /** 时间分段的父级容器：把 今天 / 昨天 / 周六 … 收成一行，避免侧栏被日期标题占满。 */
+    data object TimeBucket : ConversationDrawerSection
+    /** 分类的父级容器：把用户建的所有分类收成一行。 */
+    data object CategoryBucket : ConversationDrawerSection
 }
 
 /** 对话框实色底：主题容器色合成到背景，不透明且跟随 Monet。 */
@@ -1747,6 +1759,8 @@ private fun ConversationDrawerSection.key(): String = when (this) {
     ConversationDrawerSection.Pinned -> "pinned"
     ConversationDrawerSection.Today -> "today"
     is ConversationDrawerSection.Dated -> "dated-" + label
+    ConversationDrawerSection.TimeBucket -> "time-bucket"
+    ConversationDrawerSection.CategoryBucket -> "category-bucket"
 }
 
 @Composable
@@ -1755,6 +1769,8 @@ private fun ConversationDrawerGroup.localizedLabel(): String = when (val value =
     ConversationDrawerSection.Pinned -> stringResource(R.string.conversation_section_pinned)
     ConversationDrawerSection.Today -> stringResource(R.string.conversation_section_today)
     is ConversationDrawerSection.Dated -> value.label
+    ConversationDrawerSection.TimeBucket -> stringResource(R.string.conversation_section_time_bucket)
+    ConversationDrawerSection.CategoryBucket -> stringResource(R.string.conversation_section_category_bucket)
 }
 
 /**
@@ -1774,38 +1790,163 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
     val rest = filterNot { it.isPinned }
     val groups = mutableListOf<ConversationDrawerGroup>()
 
+    // 顶层只保留两块：置顶 + 「按分类」+「按时间」。
+    // 侧栏原本把每个日期（今天 / 昨天 / 周六 / 11月22日 …）都摊成一级标题，
+    // 分类也各自占一行，条目一多就把列表撑满。收成两个可折叠容器后，
+    // 默认收起，点开才看到里面的分类 / 日期。
+    if (isEmpty()) return emptyList()
+    if (pinned.isNotEmpty()) {
+        groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
+    }
+
+    val categorized = rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } == true }
+    val uncategorized = rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } != true }
+
     if (categories.isNotEmpty()) {
-        if (pinned.isNotEmpty()) {
-            groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
-        }
-        val byCategory = rest
-            .filter { conversation -> conversation.categoryId?.let { it in knownIds } == true }
-            .groupBy { it.categoryId }
-        categories
+        val byCategory = categorized.groupBy { it.categoryId }
+        val categoryChildren = categories
             .sortedWith(compareBy({ it.sortOrder }, { it.name }))
-            .forEach { category ->
+            .mapNotNull { category ->
                 val items = byCategory[category.id].orEmpty()
-                if (items.isNotEmpty() || includeEmptyCategories) {
-                    groups += ConversationDrawerGroup(
+                if (items.isEmpty() && !includeEmptyCategories) {
+                    null
+                } else {
+                    ConversationDrawerGroup(
                         section = ConversationDrawerSection.Category(category.id, category.name),
                         items = items,
                     )
                 }
             }
-        // 未分类 + 指向已删除分类的孤儿会话，一起落到时间分段。
-        appendTimeSections(
-            rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } != true },
-            groups,
-        )
-        return groups
+        if (categoryChildren.isNotEmpty()) {
+            groups += ConversationDrawerGroup(
+                section = ConversationDrawerSection.CategoryBucket,
+                items = emptyList(),
+                children = categoryChildren,
+            )
+        }
     }
 
-    if (isEmpty()) return emptyList()
-    if (pinned.isNotEmpty()) {
-        groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
+    if (uncategorized.isNotEmpty()) {
+        val timeChildren = mutableListOf<ConversationDrawerGroup>()
+        appendTimeSections(uncategorized, timeChildren)
+        if (timeChildren.isNotEmpty()) {
+            groups += ConversationDrawerGroup(
+                section = ConversationDrawerSection.TimeBucket,
+                items = emptyList(),
+                children = timeChildren,
+            )
+        }
     }
-    appendTimeSections(rest, groups)
+
     return groups
+}
+
+/**
+ * 把一个分组（含其子分组）的会话行追加到 LazyColumn。
+ *
+ * 子分组的折叠状态与父级共用同一份 [collapsedSections] 语义：
+ * 父级收起时调用方已提前 return，这里只处理父级展开后的内容。
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun LazyListScope.appendConversationRows(
+    group: ConversationDrawerGroup,
+    selecting: Boolean,
+    selectedConversationIds: MutableMap<String, Boolean>,
+    selectedConversationId: String?,
+    collapsedSections: Set<String>,
+    onToggleSection: (String) -> Unit,
+    onNewConversationInCategory: (String) -> Unit,
+    miuixBackdrop: Backdrop?,
+    onConversationSelected: (String) -> Unit,
+    onConversationTogglePin: (ConversationSummaryUi) -> Unit,
+    onConversationRename: (ConversationSummaryUi) -> Unit,
+    onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationDelete: (ConversationSummaryUi) -> Unit,
+    onMoveRequested: (ConversationSummaryUi) -> Unit,
+) {
+    items(
+        items = group.items,
+        key = { it.id },
+    ) { conversation ->
+        ConversationHistoryRow(
+            conversation = conversation,
+            selected = if (selecting) {
+                selectedConversationIds[conversation.id] == true
+            } else {
+                conversation.id == selectedConversationId
+            },
+            miuixBackdrop = miuixBackdrop,
+            onClick = {
+                if (selecting) {
+                    if (selectedConversationIds[conversation.id] == true) {
+                        selectedConversationIds.remove(conversation.id)
+                    } else {
+                        selectedConversationIds[conversation.id] = true
+                    }
+                } else {
+                    onConversationSelected(conversation.id)
+                }
+            },
+            onTogglePin = { onConversationTogglePin(conversation) },
+            onRename = { onConversationRename(conversation) },
+            onExport = { onConversationExport(conversation) },
+            onDelete = { onConversationDelete(conversation) },
+            onMoveToCategory = { onMoveRequested(conversation) },
+        )
+    }
+
+    group.children.forEach { child ->
+        val childKey = child.section.key()
+        val childCollapsed = childKey in collapsedSections
+        val childCategoryId = (child.section as? ConversationDrawerSection.Category)?.id
+        item(key = "section-$childKey") {
+            ConversationSectionHeader(
+                group = child,
+                isFirstSection = false,
+                hasWorkbenchAbove = false,
+                collapsed = childCollapsed,
+                collapsible = true,
+                nested = true,
+                onToggleCollapse = { onToggleSection(childKey) },
+                onNewConversationInSection = if (childCategoryId != null) {
+                    { onNewConversationInCategory(childCategoryId) }
+                } else {
+                    null
+                },
+            )
+        }
+        if (childCollapsed) return@forEach
+        items(
+            items = child.items,
+            key = { it.id },
+        ) { conversation ->
+            ConversationHistoryRow(
+                conversation = conversation,
+                selected = if (selecting) {
+                    selectedConversationIds[conversation.id] == true
+                } else {
+                    conversation.id == selectedConversationId
+                },
+                miuixBackdrop = miuixBackdrop,
+                onClick = {
+                    if (selecting) {
+                        if (selectedConversationIds[conversation.id] == true) {
+                            selectedConversationIds.remove(conversation.id)
+                        } else {
+                            selectedConversationIds[conversation.id] = true
+                        }
+                    } else {
+                        onConversationSelected(conversation.id)
+                    }
+                },
+                onTogglePin = { onConversationTogglePin(conversation) },
+                onRename = { onConversationRename(conversation) },
+                onExport = { onConversationExport(conversation) },
+                onDelete = { onConversationDelete(conversation) },
+                onMoveToCategory = { onMoveRequested(conversation) },
+            )
+        }
+    }
 }
 
 /** 未分类会话按「今天 → 更早」追加，相邻同段合并。 */
