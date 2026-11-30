@@ -8,6 +8,33 @@
 
 ---
 
+## fork.17（2026-11-30）侧栏收成「按名称分组 / 按时间分组」两个容器
+
+**现象**：侧栏控制台下面，每个分类各占一行（Skyward / ETA / 其他 / 模块 …），
+下面再接一排日期（今天 / 昨天 / 周六 / 11月22日 …）。条目一多就把整个列表撑满，
+真正要点的会话被挤到屏幕外。
+
+**改法**（`ui/components/ConversationPanePanel.kt`）：
+
+顶层只剩三块——置顶、**按名称分组**、**按时间分组**：
+
+- `ConversationDrawerSection` 新增 `CategoryBucket` 与 `TimeBucket` 两个容器段；
+- `ConversationDrawerGroup` 增加 `children` 字段装子级，`totalCount` 递归统计用于标题计数；
+- `groupForDrawer` 不再把分类与日期摊成一级，而是各自包一层容器；
+- 渲染抽出 `LazyListScope.appendConversationRows`，父级与子级共用同一套会话行渲染，
+  子级标题 `nested = true` 缩进 14dp、间距收紧；
+- 两个容器首次进入默认收起（`DEFAULT_COLLAPSED_SECTIONS`），
+  折叠状态仍走 `AGENT_SIDEBAR_COLLAPSED_SECTIONS`（StringSet），重启保持；
+- 子级分类标题右侧仍保留「+」，点了就在该分类下开新会话。
+
+新增三语字符串 `conversation_section_category_bucket`（按名称分组 / By name）、
+`conversation_section_time_bucket`（按时间分组 / By time）。
+
+产物：`Eta-v3.5-fork.17+f94185b.apk`（23,990,433 B，
+SHA-256 `8a37e21b…e342`），commit `f62d9fa`，run `46352407770`。
+
+---
+
 ## fork.16（2026-11-30）侧栏分组折叠状态持久化
 
 **现象**：侧栏的分类 / 时间分组默认展开，用户折叠后离开再回来又全部展开——`collapsedSections`
