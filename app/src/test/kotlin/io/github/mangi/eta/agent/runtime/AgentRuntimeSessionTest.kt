@@ -12,23 +12,17 @@ import org.junit.Test
 
 class AgentRuntimeSessionTest {
     @Test
-    fun searchSuggestionsSurviveActiveReplayButStopAtCancellationAndBudget() {
+    fun eventsSurviveActiveReplayButStopAtCancellation() {
         val delivered = mutableListOf<AgentEvent>()
-        val session = AgentRuntimeSession("search", eventSink = delivered::add)
-        val event = AgentEvent.SearchSuggestions(1, 0, "<div>搜索建议</div>")
+        val session = AgentRuntimeSession("replay", eventSink = delivered::add)
+        val event = AgentEvent.AssistantBlockDelta(1, AgentEvent.AssistantBlockKind.TEXT, 0, 2, "回答")
         assertTrue(session.emit(event))
-        assertFalse(session.emit(event))
-        repeat(SearchSuggestionsPayload.MAX_FRAGMENTS - 1) { index ->
-            assertTrue(session.emit(event.copy(index = index + 1)))
-        }
-        assertFalse(session.emit(event.copy(index = 20)))
-        assertFalse(session.emit(event.copy(html = "x".repeat(SearchSuggestionsPayload.MAX_HTML_BYTES + 1))))
         val replay = mutableListOf<AgentEvent>()
         assertTrue(session.attach(replay::add, {}))
         assertEquals(delivered, replay)
         assertTrue(session.cancel("已停止"))
-        assertFalse(session.emit(event.copy(round = 2)))
-        assertFalse(session.attach({ error("取消后不能回放 HTML") }, {}))
+        assertFalse(session.emit(event))
+        assertFalse(session.attach({ error("取消后不能再回放") }, {}))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.model.format.CitationFormatter
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
@@ -112,6 +114,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
             block: StreamingContentBlock,
             content: String = block.content.toString(),
             force: Boolean = false,
+            sources: List<CitationSource> = emptyList(),
         ) {
             if (block.ended && !force) return
             onEvent(
@@ -120,6 +123,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                     index = block.contentIndex,
                     blockId = block.identity.itemId.ifBlank { null },
                     content = content,
+                    sources = sources,
                     replaceContent = force && content != block.content.toString(),
                 )
             )
@@ -391,7 +395,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                         onEvent(ProviderEvent.BlockDelta(block.kind, block.contentIndex, suffix))
                     }
                 }
-                finishContentBlock(block, content = part.content, force = true)
+                finishContentBlock(block, content = part.content, force = true, sources = part.sources)
                 return
             }
 
@@ -417,7 +421,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                 block.content.append(part.content)
                 onEvent(ProviderEvent.BlockDelta(part.kind, block.contentIndex, part.content))
             }
-            finishContentBlock(block, content = part.content)
+            finishContentBlock(block, content = part.content, sources = part.sources)
         }
 
         finalResult.contentParts.forEach(::reconcileFinalPart)
@@ -494,7 +498,6 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
     private fun extractFinalOutput(output: JSONArray): FinalOutput {
         val text = StringBuilder()
         val reasoning = StringBuilder()
-        val annotations = mutableListOf<CitationAnnotation>()
         val calls = mutableListOf<FinalFunctionCall>()
         val contentParts = mutableListOf<FinalContentPart>()
         for (index in 0 until output.length()) {
@@ -507,27 +510,20 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                         val part = content.optJSONObject(contentIndex) ?: continue
                         if (part.optString("type") != "output_text") continue
                         val partText = part.optString("text")
-                        val offset = text.length
                         text.append(partText)
-                        val localAnnotations = mutableListOf<CitationAnnotation>()
                         val partAnnotations = part.optJSONArray("annotations") ?: JSONArray()
+                        val partSources = mutableListOf<CitationSource>()
                         for (annotationIndex in 0 until partAnnotations.length()) {
                             val annotation = partAnnotations.optJSONObject(annotationIndex) ?: continue
                             val citation = annotation.optJSONObject("url_citation") ?: annotation
                             if (citation.optString("type") == "url_citation" || citation.has("url")) {
-                                val local = CitationAnnotation(
-                                    start = citation.optInt("start_index", -1).takeIf { it >= 0 },
-                                    end = citation.optInt("end_index", -1).takeIf { it >= 0 },
+                                partSources += CitationSource(
                                     url = citation.optString("url"),
                                     title = citation.optString("title"),
                                 )
-                                localAnnotations += local
-                                annotations += local.copy(
-                                    start = local.start?.plus(offset),
-                                    end = local.end?.plus(offset),
-                                )
                             }
                         }
+                        val localSources = CitationFormatter.normalize(partSources)
                         contentParts += FinalContentPart(
                             kind = AssistantBlockKind.TEXT,
                             identity = ResponsesContentIdentity(
@@ -537,7 +533,8 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                                 partIndex = contentIndex,
                             ),
                             rawContent = partText,
-                            content = CitationFormatter.apply(partText, localAnnotations),
+                            content = partText,
+                            sources = localSources,
                         )
                     }
                 }
@@ -594,7 +591,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
             }
         }
         return FinalOutput(
-            text = CitationFormatter.apply(text.toString(), annotations),
+            text = text.toString(),
             rawText = text.toString(),
             reasoning = reasoning.toString(),
             toolCalls = calls,
@@ -762,6 +759,8 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
         val identity: ResponsesContentIdentity,
         val rawContent: String,
         val content: String,
+        /** 该文本块自带的 url_citation 标注。 */
+        val sources: List<CitationSource> = emptyList(),
     )
 
     private data class FinalFunctionCall(

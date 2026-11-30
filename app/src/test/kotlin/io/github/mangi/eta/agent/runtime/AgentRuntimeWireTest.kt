@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.agent.model.format.CitationSource
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Parcel
@@ -31,30 +32,37 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34, 36])
 class AgentRuntimeWireTest {
     @Test
-    fun searchSuggestionsCapabilityIsOptionalAndHtmlIsNeverDurable() {
-        val request = AgentRuntimeWire.RunRequest(
-            runId = "search", prompt = "测试", images = emptyList(),
-            config = AgentModelClient.ModelConfig(
-                baseUrl = "https://example.invalid", apiKey = "fixture", model = "fixture", systemPrompt = "",
-                supportsSearchSuggestions = true,
-            ),
+    fun assistantBlockEndCarriesSourcesAcrossTheWire() {
+        val sources = listOf(
+            CitationSource("https://example.test/a", "来源 A"),
+            CitationSource("https://example.test/b", "来源 B"),
         )
-        val bundle = AgentRuntimeWire.toLegacyBundle(request)
-        assertTrue(AgentRuntimeWire.runRequestFromBundle(bundle).config.supportsSearchSuggestions)
-        bundle.remove("supports_search_suggestions")
-        assertFalse(AgentRuntimeWire.runRequestFromBundle(bundle).config.supportsSearchSuggestions)
+        val event = AgentEvent.AssistantBlockEnd(
+            round = 2,
+            kind = AgentEvent.AssistantBlockKind.TEXT,
+            index = 4,
+            contentChars = 8,
+            sources = sources,
+        )
+        val restored = AgentRuntimeWire.eventFromBundle(AgentRuntimeWire.eventToBundle(event))
+        assertEquals(event, restored)
+        assertEquals(sources, (restored as AgentEvent.AssistantBlockEnd).sources)
+        assertTrue(event.toLogLine().contains("sources=2"))
 
-        val event = AgentEvent.SearchSuggestions(2, 4, "<div>搜索建议</div>")
-        assertEquals(event, AgentRuntimeWire.eventFromBundle(AgentRuntimeWire.eventToBundle(event)))
-        assertNull(event.recoveryProjection())
-        assertEquals(event, event.replayProjection())
-        assertThrows(IllegalArgumentException::class.java) { AgentEventJsonCodec.encode(event) }
-        assertNull(AgentEventJsonCodec.decode("""{"type":"search_suggestions","round":2,"index":4,"html":"不得恢复"}"""))
-        val oversized = AgentRuntimeWire.eventToBundle(event).apply {
-            putString("html", "中".repeat(SearchSuggestionsPayload.MAX_HTML_BYTES))
+        // 跨进程解码时也要再归一化：非 HTTP(S) 与重复项会被丢掉。
+        val dirty = AgentRuntimeWire.eventToBundle(event).apply {
+            putString(
+                "sources_json",
+                """[{"url":"ftp://bad"},{"url":"https://example.test/a","title":"来源 A"},""" +
+                    """{"url":"https://example.test/a","title":"重复"}]""",
+            )
         }
-        assertNull(AgentRuntimeWire.eventFromBundle(oversized))
-        assertFalse(event.toLogLine().contains("搜索建议"))
+        val cleaned = AgentRuntimeWire.eventFromBundle(dirty) as AgentEvent.AssistantBlockEnd
+        assertEquals(listOf("https://example.test/a"), cleaned.sources.map { it.url })
+
+        // 来源随事件一起进入 JSON 投影与恢复投影，不再被丢弃。
+        assertEquals(event, AgentEventJsonCodec.decode(AgentEventJsonCodec.encode(event)))
+        assertEquals(event, event.recoveryProjection())
     }
 
     @Test

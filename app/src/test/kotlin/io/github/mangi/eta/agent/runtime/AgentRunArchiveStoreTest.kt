@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.data.db.EtaDatabase
 import android.content.Context
 import io.github.mangi.eta.agent.model.AgentModelClient
@@ -26,16 +27,23 @@ class AgentRunArchiveStoreTest {
     }
 
     @Test
-    fun archiveDropsSearchSuggestionsAndKeepsAnswer() {
+    fun archiveKeepsAnswerWithItsSources() {
         val answer = AgentEvent.AssistantBlockDelta(1, AgentEvent.AssistantBlockKind.TEXT, 0, 2, "回答")
+        val end = AgentEvent.AssistantBlockEnd(
+            round = 1,
+            kind = AgentEvent.AssistantBlockKind.TEXT,
+            index = 0,
+            contentChars = 2,
+            sources = listOf(CitationSource("https://example.test/a", "来源 A")),
+        )
         AgentRunArchiveStore.add(context, AgentRunArchiveStore.ArchivedRun(
             handoff = AgentRuntimeWire.EntryHandoff("search", "external_test", "fixture"),
-            events = listOf(answer, AgentEvent.SearchSuggestions(1, 0, "<div>不应保存</div>")),
+            events = listOf(answer, end),
             result = AgentRuntimeWire.RunResult("search", true, "回答"),
             createdAt = 1L,
         ))
         val restored = AgentRunArchiveStore.list(context).single()
-        assertEquals(listOf(answer), restored.events)
+        assertEquals(listOf(answer, end), restored.events)
         assertEquals("回答", restored.result.content)
     }
 

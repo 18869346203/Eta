@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.model.format.CitationFormatter
+import io.github.mangi.eta.agent.model.format.CitationSource
 import com.sun.net.httpserver.HttpServer
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.model.CustomBody
@@ -570,19 +572,23 @@ class OpenAiResponsesProviderTest {
     }
 
     @Test
-    fun citationsDeduplicateAndFallBackForInvalidOffsets() {
-        val formatted = CitationFormatter.apply(
-            "中文回答",
+    fun citationSourcesDeduplicateAndRejectNonHttpUrls() {
+        val normalized = CitationFormatter.normalize(
             listOf(
-                CitationAnnotation(0, 2, "https://example.com/a", "A"),
-                CitationAnnotation(0, 2, "https://example.com/a", "重复"),
-                CitationAnnotation(99, 120, "https://example.com/b", "B"),
+                CitationSource("https://example.com/a", "A"),
+                CitationSource("https://example.com/a", "重复"),
+                CitationSource("https://example.com/a", ""),
+                CitationSource("ftp://example.com/c", "C"),
+                CitationSource(" https://example.com/b ", "  B  标题  "),
             ),
         )
-        assertEquals(1, "https://example.com/a".toRegex().findAll(formatted).count())
-        assertTrue(formatted.contains("[[1]]"))
-        assertTrue(formatted.contains("来源："))
-        assertTrue(formatted.contains("https://example.com/b"))
+        assertEquals(
+            listOf("https://example.com/a", "https://example.com/b"),
+            normalized.map { it.url },
+        )
+        // 同 URL 先到的空标题可以被后到的非空标题补上。
+        assertEquals("A", normalized[0].title)
+        assertEquals("B 标题", normalized[1].title)
     }
 
     private fun config(baseUrl: String) = AgentModelClient.ModelConfig(

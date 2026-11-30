@@ -107,12 +107,11 @@ class GeminiRuntimeIntegrationTest {
     }
 
     @Test
-    fun searchReplacesLocalToolOnlyForSupportedModelAndPresentation() {
+    fun searchReplacesLocalToolOnlyForSupportedModel() {
         for (model in listOf("gemini-3.8-flash", "gemini-unknown")) {
-            for (presentation in listOf(false, true)) {
-                val configured = config.copy(model = model, hostedWebSearchEnabled = true,
-                    supportsSearchSuggestions = presentation)
-                val expected = model == "gemini-3.8-flash" && presentation
+            run {
+                val configured = config.copy(model = model, hostedWebSearchEnabled = true)
+                val expected = model == "gemini-3.8-flash"
                 AgentModelClient.complete(configured, "查询", AgentModelClient.ToolExecutor { error("不应执行") },
                     provider = provider { request, _ ->
                         val names = (0 until request.tools.length()).map {
@@ -126,19 +125,6 @@ class GeminiRuntimeIntegrationTest {
                     })
             }
         }
-    }
-
-    @Test
-    fun searchSuggestionProviderEventKeepsRoundAndTextBlockIdentity() {
-        val events = mutableListOf<AgentEvent>()
-        AgentModelClient.complete(config, "查询", AgentModelClient.ToolExecutor { error("不应执行") },
-            provider = provider { _, emit ->
-                emit(ProviderEvent.SearchSuggestions(7, "<div>搜索建议</div>"))
-                JSONObject().put("content", "完成").put("finish_reason", "stop")
-            }, onEvent = events::add)
-        val event = events.filterIsInstance<AgentEvent.SearchSuggestions>().single()
-        assertEquals(1, event.round)
-        assertEquals(7, event.index)
     }
 
     private fun signedCall(): JSONObject = JSONObject().put("role", "assistant")

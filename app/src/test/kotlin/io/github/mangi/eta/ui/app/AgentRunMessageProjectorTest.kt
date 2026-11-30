@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.app
 
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
@@ -18,32 +19,37 @@ import org.junit.Test
 
 class AgentRunMessageProjectorTest {
     @Test
-    fun searchSuggestionsBindToExactTextBlockAndDoNotPersistIntoAnotherRun() {
+    fun sourcesBindToTheExactTextBlockAndAccumulate() {
         val projector = AgentRunMessageProjector { 1_000L }
         var messages = projector.appendTextDelta("run", 1, 0, "第一段", emptyList())
         messages = projector.appendTextDelta("run", 1, 3, "带来源的回答", messages)
-        val event = AgentEvent.SearchSuggestions(1, 3, "<div>搜索建议</div>")
-        val attached = projector.applyEvent("run", event, messages)
-        assertTrue((attached[0] as AgentMessageUi).searchSuggestionsHtml.isEmpty())
-        assertEquals(listOf(event.html), (attached[1] as AgentMessageUi).searchSuggestionsHtml)
-        assertSame(attached, projector.applyEvent("run", event, attached))
-        assertSame(attached, projector.applyEvent("other", event, attached))
-        assertSame(attached, projector.applyEvent("run", event.copy(index = 7), attached))
-        val finalized = projector.finalizeRun("run", attached)
-        assertEquals(listOf(event.html), (finalized[1] as AgentMessageUi).searchSuggestionsHtml)
-        assertTrue(projector.resetForReplay("run", finalized).isEmpty())
-    }
+        val end = AgentEvent.AssistantBlockEnd(
+            round = 1,
+            kind = AgentEvent.AssistantBlockKind.TEXT,
+            index = 3,
+            contentChars = 6,
+            sources = listOf(CitationSource("https://example.test/a", "来源 A")),
+        )
+        val finalized = projector.applyEvent("run", end, messages)
+        assertTrue((finalized[0] as AgentMessageUi).sources.isEmpty())
+        assertEquals(listOf("https://example.test/a"), (finalized[1] as AgentMessageUi).sources.map { it.url })
 
-    @Test
-    fun searchSuggestionsEnforcePerRoundBudgetAcrossMultipleAnswerBlocks() {
-        val projector = AgentRunMessageProjector { 1_000L }
-        var messages = projector.appendTextDelta("run", 1, 0, "第一段", emptyList())
-        messages = projector.appendTextDelta("run", 1, 1, "第二段", messages)
-        repeat(5) { index ->
-            messages = projector.applyEvent("run", AgentEvent.SearchSuggestions(1, index % 2, "建议-$index"), messages)
-        }
-        assertEquals(5, messages.filterIsInstance<AgentMessageUi>().sumOf { it.searchSuggestionsHtml.size })
-        assertSame(messages, projector.applyEvent("run", AgentEvent.SearchSuggestions(1, 0, "第六个"), messages))
+        // 工具批次结束后会再补发一次 BlockEnd：来源应当累加而不是覆盖。
+        val second = AgentEvent.AssistantBlockEnd(
+            round = 1,
+            kind = AgentEvent.AssistantBlockKind.TEXT,
+            index = 3,
+            contentChars = 6,
+            sources = listOf(CitationSource("https://example.test/b", "来源 B")),
+        )
+        val merged = projector.applyEvent("run", second, finalized)
+        assertEquals(
+            listOf("https://example.test/a", "https://example.test/b"),
+            (merged[1] as AgentMessageUi).sources.map { it.url },
+        )
+        // 同一来源重复补发不会变成两条。
+        val again = projector.applyEvent("run", second, merged)
+        assertEquals(2, (again[1] as AgentMessageUi).sources.size)
     }
 
     @Test

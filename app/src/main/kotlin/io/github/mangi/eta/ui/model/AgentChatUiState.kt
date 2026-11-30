@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.model
 
+import io.github.mangi.eta.agent.model.format.CitationSource
 import androidx.compose.runtime.Immutable
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentModelClient
@@ -81,9 +82,28 @@ data class AgentMessageUi(
     val characterEditable: Boolean = false,
     val candidateCount: Int = 1,
     val selectedCandidate: Int = 0,
-    /** 仅当前内存会话展示，不进入消息存储、归档与导出。 */
-    val searchSuggestionsHtml: List<String> = emptyList(),
+    /** 参考来源：正文保持干净，来源在气泡下方单独展示。 */
+    val sources: List<MessageSourceUi> = emptyList(),
 ) : AgentChatMessageUi
+
+/** 一条参考来源的展示投影。 */
+@Immutable
+data class MessageSourceUi(
+    val url: String,
+    val title: String = "",
+) {
+    /** 只取主机名，列表里显示比整条 URL 干净。 */
+    val host: String
+        get() = runCatching {
+            java.net.URI(url).host?.removePrefix("www.").orEmpty()
+        }.getOrDefault("")
+}
+
+internal fun MessageSourceUi.toCitationSource(): CitationSource =
+    CitationSource(url = url, title = title)
+
+internal fun CitationSource.toMessageSourceUi(): MessageSourceUi =
+    MessageSourceUi(url = url, title = title)
 
 enum class SystemNoticeCode(val wireValue: String) {
     Stopped("stopped"),

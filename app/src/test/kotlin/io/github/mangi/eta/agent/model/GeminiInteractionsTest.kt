@@ -17,6 +17,7 @@ import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.JsonPrimitive
+import io.github.mangi.eta.agent.model.format.CitationSource
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -244,17 +245,6 @@ class GeminiInteractionsTest {
     }
 
     @Test
-    fun incompleteSearchAnswerKeepsReceivedSuggestionsWithItsPartialText() {
-        val events = mutableListOf<ProviderEvent>()
-        val failure = assertFailure("MODEL_OUTPUT_LIMIT", searchSteps() + start(2, """{"type":"model_output"}""") +
-            delta(2, """{"type":"text","text":"未完整的搜索答复"}""") + complete("incomplete"), events)
-        assertFalse(failure.retryable)
-        val suggestion = events.filterIsInstance<ProviderEvent.SearchSuggestions>().single()
-        assertEquals(2, suggestion.index)
-        assertTrue(events.indexOf(suggestion) > events.indexOfLast { it is ProviderEvent.BlockDelta })
-    }
-
-    @Test
     fun unknownEventsAreIgnoredButUnsupportedOutputAndMalformedEventsFail() {
         assertEquals("好", read(event(JSONObject().put("event_type", "future.event")) + textResponse("好")).getString("content"))
         assertFailure("GEMINI_UNSUPPORTED_OUTPUT", start(0, """{"type":"model_output"}""") + delta(0, """{"type":"audio","data":"redacted"}"""))
@@ -297,62 +287,45 @@ class GeminiInteractionsTest {
     }
 
     @Test
-    fun utf8CitationOffsetsKeepChineseAndEmojiBoundaries() {
-        val text = "中😀文"
-        assertEquals(text, GeminiCitationFormatter.apply(text, JSONArray()))
+    fun citationAnnotationsBecomeStructuredSourcesWithoutTouchingText() {
+        assertEquals(emptyList<CitationSource>(), GeminiCitationFormatter.extract(JSONArray()))
         val annotation = JSONObject().put("type", "url_citation").put("url", "https://example.test/source")
-            .put("title", "来源").put("start_index", 0).put("end_index", 7)
-        val formatted = GeminiCitationFormatter.apply(text, JSONArray().put(annotation))
-        assertEquals("中😀 [[1]](<https://example.test/source>)文", formatted)
-        annotation.put("end_index", 5)
-        val fallback = GeminiCitationFormatter.apply(text, JSONArray().put(annotation))
-        assertTrue(fallback.startsWith("中😀文\n\n来源："))
-        annotation.put("end_index", 4_294_967_296L)
-        assertTrue(GeminiCitationFormatter.apply(text, JSONArray().put(annotation)).startsWith("中😀文\n\n来源："))
+            .put("title", "来源")
+        val sources = GeminiCitationFormatter.extract(JSONArray().put(annotation))
+        assertEquals(1, sources.size)
+        assertEquals("https://example.test/source", sources.single().url)
+        assertEquals("来源", sources.single().title)
+        // 非 HTTP(S) 与重复项都被过滤。
+        val filtered = GeminiCitationFormatter.extract(
+            JSONArray()
+                .put(annotation)
+                .put(JSONObject().put("type", "url_citation").put("url", "ftp://example.test/x"))
+                .put(JSONObject().put("type", "url_citation").put("url", "https://example.test/source")),
+        )
+        assertEquals(1, filtered.size)
     }
 
     @Test
-    fun searchSignaturesAndSuggestionsAreBoundToFollowingTextAfterBlockEnd() {
+    fun searchSourcesRideOnTheTextBlockEnd() {
         val events = mutableListOf<ProviderEvent>()
         val response = read(searchSteps() + start(2, """{"type":"model_output"}""") +
             delta(2, """{"type":"text","text":"查询结果"}""") + stop(2) + complete("completed"), events)
-        val suggestion = events.filterIsInstance<ProviderEvent.SearchSuggestions>().single()
-        assertEquals(2, suggestion.index)
-        assertEquals("<div>建议</div>", suggestion.html)
-        assertTrue(events.indexOf(suggestion) > events.indexOfLast { it is ProviderEvent.BlockEnd })
+        val textEnd = events.filterIsInstance<ProviderEvent.BlockEnd>()
+            .single { it.kind == AssistantBlockKind.TEXT }
+        assertEquals(2, textEnd.index)
+        assertEquals(listOf("https://search.test/a"), textEnd.sources.map { it.url })
+        assertEquals(listOf("结果 A"), textEnd.sources.map { it.title })
         assertEquals(1, events.filterIsInstance<ProviderEvent.HostedToolStarted>().size)
         assertTrue(events.filterIsInstance<ProviderEvent.HostedToolFinished>().single().success)
         assertEquals("result-signature", GeminiEphemeralState.steps(response)!!.getJSONObject(1).getString("signature"))
         val durable = AgentConversationCodec.encodeTranscriptForStorage(listOf(AgentConversationCodec.durableMessage(response)))
-        assertFalse(durable.contains("<div>"))
+        assertFalse(durable.contains("search.test"))
         assertFalse(durable.contains("result-signature"))
     }
 
     @Test
-    fun searchThenLocalToolDefersSuggestionsUntilNextAnswer() {
-        val firstEvents = mutableListOf<ProviderEvent>()
-        val first = read(searchSteps() + start(2, """{"type":"function_call","id":"local","name":"lookup","arguments":{}}""") +
-            stop(2) + complete("requires_action"), firstEvents)
-        assertTrue(firstEvents.none { it is ProviderEvent.SearchSuggestions })
-        assertEquals(1, GeminiEphemeralState.pendingSuggestions(first).length())
-        val copied = JSONObject()
-        GeminiEphemeralState.copyAssistantState(first, copied)
-        val secondEvents = mutableListOf<ProviderEvent>()
-        val second = GeminiInteractionsStream(secondEvents::add, GeminiEphemeralState.pendingSuggestions(copied))
-            .read(ByteArrayInputStream(textResponse("最终答案").toByteArray()), AgentRunController())
-        assertEquals(0, secondEvents.filterIsInstance<ProviderEvent.SearchSuggestions>().single().index)
-        assertEquals(0, GeminiEphemeralState.pendingSuggestions(second).length())
-    }
-
-    @Test
-    fun oversizedSuggestionsFailInsteadOfDisplayingTruncatedHtml() {
-        val html = "中".repeat(22_000)
-        assertFailure("GEMINI_SEARCH_SUGGESTIONS_LIMIT", searchSteps(html))
-    }
-
-    @Test
     fun bodyProtectsConversationAuthFlowAndToolChoiceButKeepsSchema() {
-        val cfg = config().copy(hostedWebSearchEnabled = true, supportsSearchSuggestions = true,
+        val cfg = config().copy(hostedWebSearchEnabled = true,
             extraBodyJson = """{"store":true,"previous_interaction_id":"forbidden","generation_config":{"thinking_level":"high","max_output_tokens":120}}""",
             customBody = listOf(CustomBody("stream", JsonPrimitive(false)), CustomBody("model", JsonPrimitive("wrong"))))
         val tools = JSONArray("""[{"type":"function","function":{"name":"lookup","parameters":{"type":"object","oneOf":[{"required":["query"]}],"properties":{"query":{"type":"string","minLength":2}}}}}]""")
@@ -479,12 +452,19 @@ class GeminiInteractionsTest {
         error("不可达")
     }
 
-    private fun searchSteps(html: String = "<div>建议</div>"): String =
+    private fun searchSteps(html: String = ""): String =
         start(0, """{"type":"google_search_call","id":"search-a","signature":""}""") +
             delta(0, """{"type":"google_search_call","arguments":{"queries":["问题"]},"signature":"call-signature"}""") + stop(0) +
             start(1, """{"type":"google_search_result","call_id":"search-a"}""") +
             delta(1, JSONObject().put("type", "google_search_result").put("signature", "result-signature")
-                .put("result", JSONArray().put(JSONObject().put("search_suggestions", html)))) + stop(1)
+                .put(
+                    "result",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("url", "https://search.test/a")
+                            .put("title", "结果 A"),
+                    ),
+                )) + stop(1)
 
     private fun textResponse(text: String) = start(0, JSONObject().put("type", "model_output")
         .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text))).toString()) + stop(0) + complete("completed")

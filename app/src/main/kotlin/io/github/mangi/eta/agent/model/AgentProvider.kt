@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
@@ -125,6 +126,8 @@ internal sealed interface ProviderEvent {
         val blockId: String? = null,
         val name: String? = null,
         val content: String = "",
+        /** 该文本块的参考来源（provider 标注 + 本地工具结果），交给 UI 单独展示。 */
+        val sources: List<CitationSource> = emptyList(),
         val replaceContent: Boolean = false,
     ) : ProviderEvent
 
@@ -142,11 +145,6 @@ internal sealed interface ProviderEvent {
         val id: String,
         val name: String,
         val success: Boolean,
-    ) : ProviderEvent
-
-    data class SearchSuggestions(
-        val index: Int,
-        val html: String,
     ) : ProviderEvent
 
     data class Completed(

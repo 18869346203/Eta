@@ -1,6 +1,8 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.format.CitationFormatter
+import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
@@ -62,6 +64,9 @@ internal class AgentLoop(
     private var pendingToolImageMessage: JSONObject? = null
     private var pendingToolResultImages = emptyMap<String, List<AgentModelClient.ModelImage>>()
     private val turnMetrics = TurnMetricsAccumulator()
+    /** 本轮从 fetch_url / web_search 工具结果里收集到的真实来源。 */
+    private val fetchedWebSources = mutableListOf<CitationSource>()
+    private val searchedWebSources = mutableListOf<CitationSource>()
     private var precedingTools: JSONArray? = null
     private val context = AgentContextSession(
         config, messages, systemCount, operationId, provider, runController,
@@ -151,6 +156,9 @@ internal class AgentLoop(
             var roundUsage: AgentTokenUsage? = null
             var stepStartedAtMs = monotonicNowMs()
             var firstTokenAtMs: Long? = null
+            // 记录最后一个文本块的位置与长度：工具批次跑完后要用它把来源补发给 UI。
+            var lastTextBlockIndex: Int? = null
+            var lastTextBlockChars = 0
             val reasoningLengthBeforeRound = accumulatedReasoning.length
             val completedRound = try {
                 modelRetry.complete(
@@ -164,6 +172,8 @@ internal class AgentLoop(
                             roundUsage = null
                             stepStartedAtMs = monotonicNowMs()
                             firstTokenAtMs = null
+                            lastTextBlockIndex = null
+                            lastTextBlockChars = 0
                         }
                         onEvent(event)
                     },
@@ -172,7 +182,6 @@ internal class AgentLoop(
                         // 暂停后新的 token 不再被消费，直到恢复或取消。
                         runController.awaitIfPaused()
                         if (!purpose.allowsTools && (providerEvent is ProviderEvent.HostedToolStarted ||
-                                providerEvent is ProviderEvent.SearchSuggestions ||
                                 providerEvent is ProviderEvent.BlockStart && providerEvent.kind == AssistantBlockKind.TOOL_CALL)) {
                             throw AgentModelFailure(
                                 "REPLY_REWRITE_TOOL_CALL",
@@ -207,6 +216,21 @@ internal class AgentLoop(
                         ) {
                             thinkingBlockStartMs.putIfAbsent(attemptRound to providerEvent.index, monotonicNowMs())
                             accumulatedReasoning.append(providerEvent.delta)
+                        }
+                        if (providerEvent is ProviderEvent.BlockDelta &&
+                            providerEvent.kind == AssistantBlockKind.TEXT
+                        ) {
+                            if (lastTextBlockIndex != providerEvent.index) {
+                                lastTextBlockIndex = providerEvent.index
+                                lastTextBlockChars = 0
+                            }
+                            lastTextBlockChars += providerEvent.delta.length
+                        }
+                        if (providerEvent is ProviderEvent.BlockEnd &&
+                            providerEvent.kind == AssistantBlockKind.TEXT
+                        ) {
+                            lastTextBlockIndex = providerEvent.index
+                            lastTextBlockChars = providerEvent.content.length
                         }
                         if (providerEvent !is ProviderEvent.Usage) {
                             providerEvent.toAgentEvent(attemptRound)?.let(onEvent)
@@ -288,6 +312,7 @@ internal class AgentLoop(
             if (toolCalls.isNotEmpty()) {
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
                 outcomes.forEach { outcome ->
+                    collectLocalWebSources(outcome)
                     appendMessage(AgentConversationCodec.toolResultMessage(outcome.call, outcome.result))
                 }
                 publishTranscript()
@@ -295,6 +320,25 @@ internal class AgentLoop(
                 publishTranscript()
                 round += 1
                 continue
+            }
+
+            // 本轮用到了 fetch_url / web_search：把真实来源补挂到最后那个文本块上。
+            // 工具结果要等批次执行完才知道，所以只能在这里补发一次 AssistantBlockEnd。
+            if (lastTextBlockIndex != null && (fetchedWebSources.isNotEmpty() || searchedWebSources.isNotEmpty())) {
+                val localSources = CitationFormatter.merge(fetchedWebSources, searchedWebSources)
+                if (localSources.isNotEmpty()) {
+                    onEvent(
+                        AgentEvent.AssistantBlockEnd(
+                            round = round,
+                            kind = AgentEvent.AssistantBlockKind.TEXT,
+                            index = lastTextBlockIndex!!,
+                            contentChars = lastTextBlockChars,
+                            sources = localSources,
+                        ),
+                    )
+                }
+                fetchedWebSources.clear()
+                searchedWebSources.clear()
             }
 
             publishTranscript()
@@ -405,6 +449,32 @@ internal class AgentLoop(
         context.userAppended()
         turnMetrics.reset()
         return true
+    }
+
+    /**
+     * 从本地网页工具结果里抽真实来源。
+     *
+     * 只认 `fetch_url` 与 `web_search`，且必须 `ok=true`：失败结果里的 url 可能是
+     * 模型编的或者是被拒的目标，不该出现在参考来源里。
+     */
+    private fun collectLocalWebSources(outcome: ToolOutcome) {
+        val name = outcome.call.name
+        if (name != "fetch_url" && name != "web_search") return
+        val payload = runCatching { JSONObject(outcome.result.content) }.getOrNull() ?: return
+        if (!payload.optBoolean("ok", false)) return
+        if (name == "fetch_url") {
+            val url = payload.optString("final_url").ifBlank { payload.optString("requested_url") }
+            val title = if (payload.isNull("title")) "" else payload.optString("title")
+            if (url.isNotBlank()) fetchedWebSources += CitationSource(url = url, title = title)
+            return
+        }
+        val results = payload.optJSONArray("results") ?: return
+        for (index in 0 until results.length()) {
+            val item = results.optJSONObject(index) ?: continue
+            val url = item.optString("url")
+            val title = if (item.isNull("title")) "" else item.optString("title")
+            if (url.isNotBlank()) searchedWebSources += CitationSource(url = url, title = title)
+        }
     }
 
     private fun steeringPrompt(supplement: String): String =
@@ -689,6 +759,7 @@ internal class AgentLoop(
                 blockId = blockId,
                 name = name,
                 contentChars = content.length,
+                sources = sources,
                 replacementContent = content.takeIf { replaceContent },
                 elapsedMs = if (kind == AssistantBlockKind.THINKING) {
                     thinkingBlockStartMs.remove(round to index)
@@ -709,7 +780,6 @@ internal class AgentLoop(
                 name = name,
                 success = success,
             )
-            is ProviderEvent.SearchSuggestions -> AgentEvent.SearchSuggestions(round, index, html)
             is ProviderEvent.Completed -> null
         }
 

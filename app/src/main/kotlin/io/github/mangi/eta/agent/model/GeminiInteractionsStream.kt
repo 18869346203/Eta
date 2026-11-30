@@ -3,19 +3,18 @@ package io.github.mangi.eta.agent.model
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
-import io.github.mangi.eta.agent.runtime.SearchSuggestionsBudget
-import io.github.mangi.eta.agent.runtime.SearchSuggestionsPayload
 import io.github.mangi.eta.core.AppStrings
 import java.io.InputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import io.github.mangi.eta.agent.model.format.CitationFormatter
+import io.github.mangi.eta.agent.model.format.CitationSource
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** 按 step index 构建完整回放步骤，完成事件只决定终态，不能代替流内累积。 */
 internal class GeminiInteractionsStream(
     private val onEvent: (ProviderEvent) -> Unit,
-    private val pendingSuggestions: JSONArray = JSONArray(),
 ) {
     private data class StepState(
         val index: Int,
@@ -208,10 +207,11 @@ internal class GeminiInteractionsStream(
                 blockId = state.step.optString("id").ifBlank { null },
                 name = state.step.optString("name").ifBlank { null },
                 content = when (kind) {
-                    AssistantBlockKind.TEXT -> formattedText(state.step.getJSONArray("content"))
+                    AssistantBlockKind.TEXT -> plainText(state.step.getJSONArray("content"))
                     AssistantBlockKind.THINKING -> plainText(state.step.getJSONArray("summary"))
                     AssistantBlockKind.TOOL_CALL -> state.step.getJSONObject("arguments").toString()
                 },
+                sources = if (kind == AssistantBlockKind.TEXT) collectSearchSources() else emptyList(),
                 replaceContent = kind == AssistantBlockKind.TEXT,
             ))
         }
@@ -285,31 +285,30 @@ internal class GeminiInteractionsStream(
             })
         }
         GeminiEphemeralState.attachSteps(result, rawSteps)
-        emitSuggestions(result)
         assistant = result
     }
 
-    private fun emitSuggestions(assistant: JSONObject) {
-        val textSteps = steps.values.filter { it.type == "model_output" && plainText(it.step.getJSONArray("content")).isNotBlank() }
-        val budget = SearchSuggestionsBudget()
-        val seen = mutableSetOf<String>()
-        val deferred = JSONArray()
-        fun suggest(afterIndex: Int, html: String) {
-            if (html.isBlank() || !seen.add(html)) return
-            val target = textSteps.firstOrNull { it.index > afterIndex } ?: textSteps.lastOrNull()
-            if (!budget.accept(0, target?.index ?: 0, html)) malformed("GEMINI_SEARCH_SUGGESTIONS_LIMIT")
-            if (target != null) onEvent(ProviderEvent.SearchSuggestions(target.index, html))
-            else deferred.put(html)
-        }
-        for (index in 0 until pendingSuggestions.length()) suggest(-1, pendingSuggestions.getString(index))
+    /**
+     * 从 google_search_result 的返回里抽参考来源。
+     *
+     * 旧实现走的是「网页搜索建议 HTML」（`search_suggestions` 字段，渲染成 WebView），
+     * 那个能力已经整体移除；现在只取结构化 URL / 标题，交给 UI 的来源面板。
+     */
+    private fun collectSearchSources(): List<CitationSource> {
+        val sources = mutableListOf<CitationSource>()
         for (state in steps.values.filter { it.type == "google_search_result" }) {
             val results = state.step.optJSONArray("result") ?: continue
             for (index in 0 until results.length()) {
-                val html = results.optJSONObject(index)?.optString("search_suggestions").orEmpty()
-                suggest(state.index, html)
+                val item = results.optJSONObject(index) ?: continue
+                val url = item.optString("url")
+                if (url.isBlank()) continue
+                sources += CitationSource(
+                    url = url,
+                    title = if (item.isNull("title")) "" else item.optString("title"),
+                )
             }
         }
-        GeminiEphemeralState.attachPendingSuggestions(assistant, deferred)
+        return CitationFormatter.normalize(sources)
     }
 
     private fun mergeUsage(raw: JSONObject) {
@@ -333,11 +332,7 @@ internal class GeminiInteractionsStream(
         if (!step.has("result")) return
         val results = step.optJSONArray("result") ?: malformed()
         for (index in 0 until results.length()) {
-            val result = results.optJSONObject(index) ?: malformed()
-            if (result.has("search_suggestions")) {
-                val html = string(result, "search_suggestions", allowEmpty = true)
-                if (html.isNotBlank() && !SearchSuggestionsPayload.isValidHtml(html)) malformed("GEMINI_SEARCH_SUGGESTIONS_LIMIT")
-            }
+            results.optJSONObject(index) ?: malformed()
         }
     }
 
@@ -356,11 +351,6 @@ internal class GeminiInteractionsStream(
     private fun lastText(step: JSONObject, key: String): JSONObject {
         val items = step.getJSONArray(key)
         return items.optJSONObject(items.length() - 1) ?: JSONObject().put("type", "text").put("text", "").also(items::put)
-    }
-
-    private fun formattedText(items: JSONArray): String = (0 until items.length()).joinToString("") {
-        val item = items.getJSONObject(it)
-        GeminiCitationFormatter.apply(item.getString("text"), item.optJSONArray("annotations") ?: JSONArray())
     }
 
     private fun plainText(items: JSONArray): String = (0 until items.length()).joinToString("") { items.getJSONObject(it).getString("text") }

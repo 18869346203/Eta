@@ -10,6 +10,7 @@ import io.github.mangi.eta.agent.roleplay.RoleplayReplyRevision
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentMessageUi
+import io.github.mangi.eta.ui.model.MessageSourceUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import kotlinx.coroutines.runBlocking
@@ -35,15 +36,19 @@ class AgentConversationPersistenceTest {
     }
 
     @Test
-    fun searchSuggestionsStayInLoadedConversationAndNeverReachMessageStorage() = runBlocking {
-        val message = AgentMessageUi("search-answer", "正文与引用", searchSuggestionsHtml = listOf("<div>短期建议</div>"))
+    fun sourcesStayInLoadedConversationAndNeverReachMessageStorage() = runBlocking {
+        val message = AgentMessageUi(
+            "search-answer",
+            "正文与引用",
+            sources = listOf(MessageSourceUi("https://example.test/a", "来源 A")),
+        )
         val conversation = state("search").copy(messages = listOf(message))
         AgentConversationPersistence().save(context, snapshot(mapOf("search" to conversation)))
         val restored = AgentConversationStore.loadAllMessages(context, "search").filterIsInstance<AgentMessageUi>().single()
         assertEquals(message.content, restored.content)
-        assertTrue(restored.searchSuggestionsHtml.isEmpty())
+        assertTrue(restored.sources.isEmpty())
         val unloaded = AgentConversationStore.unloadConversation(conversation)
-        assertTrue((unloaded.messages.single() as AgentMessageUi).searchSuggestionsHtml.isEmpty())
+        assertTrue((unloaded.messages.single() as AgentMessageUi).sources.isEmpty())
     }
 
     @Test
