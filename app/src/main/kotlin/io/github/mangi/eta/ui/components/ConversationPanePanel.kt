@@ -34,7 +34,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
+import android.content.SharedPreferences
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -69,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.components.coui.CouiIcon
 import io.github.mangi.eta.ui.components.coui.CouiMenu
 import io.github.mangi.eta.ui.components.coui.CouiMenuItem
@@ -771,6 +777,8 @@ private fun PaneDialog(
 }
 
 private data class WorkbenchEntry(
+    /** 稳定 id：控制台自定义里按它记住哪些入口被隐藏。 */
+    val id: String,
     val icon: ImageVector,
     val title: String,
     val trailingValue: String? = null,
@@ -791,9 +799,28 @@ private fun PaneWorkbenchSection(
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
-    val entries = buildList {
+    // 控制台自定义：被隐藏的入口 id 存在本地偏好里，改完立刻生效。
+    val consolePrefs = remember { Prefs.localAgentPreferences() }
+    var hiddenConsoleIds by remember(consolePrefs) {
+        mutableStateOf(
+            consolePrefs?.getStringSet(Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS, emptySet()) ?: emptySet(),
+        )
+    }
+    DisposableEffect(consolePrefs) {
+        val target = consolePrefs ?: return@DisposableEffect onDispose {}
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key == Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS) {
+                hiddenConsoleIds = changed.getStringSet(key, emptySet()) ?: emptySet()
+            }
+        }
+        target.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { target.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var showConsoleEditor by remember { mutableStateOf(false) }
+    val allEntries = buildList {
         add(
             WorkbenchEntry(
+                id = "models",
                 icon = ConversationPaneIcons.Model,
                 title = stringResource(R.string.conversation_dock_models),
                 trailingValue = modelSummary,
@@ -802,6 +829,7 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "characters",
                 icon = ConversationPaneIcons.Character,
                 title = stringResource(R.string.conversation_dock_characters),
                 onClick = onOpenCharacters,
@@ -810,6 +838,7 @@ private fun PaneWorkbenchSection(
         // 「角色」这行本身就进角色库；新建会话用哪个角色由顶栏胶囊显示，不在这里重复一行。
         add(
             WorkbenchEntry(
+                id = "skills",
                 icon = ConversationPaneIcons.Skills,
                 title = stringResource(R.string.route_skills),
                 onClick = onOpenSkills,
@@ -817,6 +846,7 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "memory",
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
                 title = "记忆",
                 onClick = onOpenMemory,
@@ -824,6 +854,7 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "prompt",
                 icon = ConversationPaneIcons.Tools,
                 title = "提示词",
                 onClick = onOpenPromptStudio,
@@ -831,6 +862,7 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "mcp",
                 icon = Icons.Rounded.AccountTree,
                 title = "MCP 服务",
                 onClick = onOpenMcpServers,
@@ -838,6 +870,7 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "schedules",
                 icon = ConversationPaneIcons.Schedule,
                 title = stringResource(R.string.route_scheduled_tasks),
                 onClick = onOpenScheduledTasks,
@@ -845,12 +878,22 @@ private fun PaneWorkbenchSection(
         )
         add(
             WorkbenchEntry(
+                id = "categories",
                 icon = Icons.Outlined.Folder,
                 title = "会话分类",
                 onClick = onOpenCategories,
             ),
         )
     }
+
+    val entries = allEntries.filterNot { it.id in hiddenConsoleIds }
+    // 「自定义控制台」永远在最后且不可隐藏，否则把入口全关掉后就没法再打开。
+    val customizeEntry = WorkbenchEntry(
+        id = "__customize__",
+        icon = Icons.Rounded.Tune,
+        title = "自定义控制台",
+        onClick = { showConsoleEditor = true },
+    )
 
     val cardColor = conversationPaneCardColor()
     val dividerIndent = ConversationPanelMetrics.WorkbenchRowHorizontalPadding +
@@ -868,8 +911,8 @@ private fun PaneWorkbenchSection(
                 colors = CouiCardDefaults.defaultColors(color = cardColor),
             ) {
                 CouiCardListGroup {
-                    entries.forEach { entry ->
-                        item(key = entry.title) {
+                    (entries + customizeEntry).forEach { entry ->
+                        item(key = entry.id) {
                             CouiArrowPreference(
                                 title = entry.title,
                                 startAction = {
@@ -908,9 +951,10 @@ private fun PaneWorkbenchSection(
                     .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding),
                 colors = CardDefaults.defaultColors(color = cardColor),
             ) {
-                entries.forEachIndexed { index, entry ->
+                val rows = entries + customizeEntry
+                rows.forEachIndexed { index, entry ->
                     MiuixWorkbenchRow(entry = entry)
-                    if (index < entries.lastIndex) {
+                    if (index < rows.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(
                                 start = dividerIndent,
@@ -922,6 +966,88 @@ private fun PaneWorkbenchSection(
                     }
                 }
             }
+        }
+    }
+
+    ConsoleEditorDialog(
+        show = showConsoleEditor,
+        entries = allEntries,
+        hiddenIds = hiddenConsoleIds,
+        onToggle = { id ->
+            val next = if (id in hiddenConsoleIds) hiddenConsoleIds - id else hiddenConsoleIds + id
+            hiddenConsoleIds = next
+            consolePrefs?.edit()
+                ?.putStringSet(Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS, next)
+                ?.apply()
+        },
+        onDismiss = { showConsoleEditor = false },
+    )
+}
+
+/** 控制台入口显隐编辑：勾选=显示，取消勾选=隐藏。 */
+@Composable
+private fun ConsoleEditorDialog(
+    show: Boolean,
+    entries: List<WorkbenchEntry>,
+    hiddenIds: Set<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    PaneDialog(
+        show = show,
+        title = "自定义控制台",
+        summary = "取消勾选即隐藏该入口；只影响侧栏控制台，不影响设置页。",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            entries.forEach { entry ->
+                val visible = entry.id !in hiddenIds
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onToggle(entry.id) }
+                        .padding(vertical = 9.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = entry.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = colors.onSurface.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = entry.title,
+                        style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = if (visible) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.RadioButtonUnchecked
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (visible) {
+                            colors.primary
+                        } else {
+                            colors.onSurfaceVariantSummary.copy(alpha = 0.5f)
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            MiuixDialogActions(
+                confirmText = "完成",
+                onCancel = onDismiss,
+                onConfirm = onDismiss,
+            )
         }
     }
 }

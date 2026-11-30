@@ -63,6 +63,10 @@ internal object Prefs {
         const val AGENT_CAPSULE_Y = "agent_capsule_y"
         /** 启动时进入新建对话（true）还是恢复上次会话（false）。 */
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
+        /** 设置页里被折叠的分组 id 集合（StringSet）。 */
+        const val AGENT_SETTINGS_COLLAPSED_GROUPS = "agent_settings_collapsed_groups"
+        /** 侧栏控制台被隐藏的入口 id 集合（StringSet）。 */
+        const val AGENT_CONSOLE_HIDDEN_ITEMS = "agent_console_hidden_items"
         /** 纯聊天模式：不向模型声明任何工具，只做文本对话。 */
         const val AGENT_CHAT_ONLY_MODE = "agent_chat_only_mode"
         /**

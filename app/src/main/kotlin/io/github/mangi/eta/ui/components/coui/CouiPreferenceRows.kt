@@ -2,15 +2,21 @@ package io.github.mangi.eta.ui.components.coui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -329,8 +335,14 @@ internal fun CouiSectionTitle(
     text: String,
     modifier: Modifier = Modifier,
     trailing: @Composable RowScope.() -> Unit = {},
+    onClick: (() -> Unit)? = null,
 ) {
-    PreferenceCategory(text, modifier.semantics { heading() }, endWidget = trailing)
+    val clickModifier = if (onClick != null) {
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+    } else {
+        modifier
+    }
+    PreferenceCategory(text, clickModifier.semantics { heading() }, endWidget = trailing)
 }
 
 @Composable
@@ -348,19 +360,48 @@ internal fun CouiPreferenceGroup(
     footer: String? = null,
     headerActions: @Composable RowScope.() -> Unit = {},
     colors: CouiPageColors = CouiPageDefaults.themeColors(),
+    /** 分组可折叠：标题行整行可点，收起时整个卡片不渲染。 */
+    collapsible: Boolean = false,
+    collapsed: Boolean = false,
+    onToggleCollapse: (() -> Unit)? = null,
     content: CardListGroupScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
-        if (!title.isNullOrEmpty()) CouiSectionTitle(title, trailing = headerActions)
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin)
-                .padding(bottom = if (footer.isNullOrEmpty()) CouiPageDefaults.groupSpacing else 0.dp),
-            insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(color = colors.card),
-        ) {
-            CardListGroup(content = content)
+        if (!title.isNullOrEmpty()) {
+            CouiSectionTitle(
+                text = title,
+                trailing = {
+                    headerActions()
+                    if (collapsible) {
+                        CouiIcon(
+                            imageVector = if (collapsed) {
+                                Icons.Rounded.KeyboardArrowRight
+                            } else {
+                                Icons.Rounded.KeyboardArrowDown
+                            },
+                            contentDescription = if (collapsed) "展开" else "收起",
+                            modifier = Modifier.size(16.dp),
+                            tint = COUITheme.colorScheme.labelSecondary,
+                        )
+                    }
+                },
+                onClick = if (collapsible) onToggleCollapse else null,
+            )
         }
-        if (!footer.isNullOrEmpty()) CouiPreferenceFooter(footer)
+        if (collapsed) {
+            // 收起态只留标题，卡片整个跳过；给一段小间距避免标题贴着下一组。
+            Spacer(Modifier.height(CouiPageDefaults.groupSpacing))
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin)
+                    .padding(bottom = if (footer.isNullOrEmpty()) CouiPageDefaults.groupSpacing else 0.dp),
+                insideMargin = PaddingValues(0.dp),
+                colors = CardDefaults.defaultColors(color = colors.card),
+            ) {
+                CardListGroup(content = content)
+            }
+        }
+        if (!collapsed && !footer.isNullOrEmpty()) CouiPreferenceFooter(footer)
     }
 }
 
