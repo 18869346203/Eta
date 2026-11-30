@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- List screen & health banner -->
+    <string name="scheduled_new_blank_title">Blank task</string>
+    <string name="scheduled_new_blank_subtitle">Start from scratch and configure everything yourself</string>
+    <string name="scheduled_new_picker_title">Create a task</string>
     <string name="scheduled_section_quick_start">Quick start</string>
     <string name="scheduled_empty_hint">Scheduled tasks run silently in the background and only notify you when there is something worth your attention. You can also tell Eta directly in chat, e.g. \"Summarize today\'s important notifications every night at 10 PM.\"</string>
     <string name="scheduled_section_all_tasks">All tasks · %1$d/%2$d enabled</string>

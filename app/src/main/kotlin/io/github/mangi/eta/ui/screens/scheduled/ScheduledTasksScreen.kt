@@ -51,7 +51,9 @@ import io.github.mangi.eta.data.model.ScheduledTaskPresets
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
+import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
 import io.github.mangi.eta.ui.components.coui.CouiButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
 import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
@@ -79,6 +81,7 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.icon.glass.Add
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -98,6 +101,8 @@ internal fun ScheduledTasksScreen(
     val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsState()
     var health by remember(context) { mutableStateOf(ScheduledTaskHealthChecker.inspect(context)) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // 每次点「+」都先弹快速任务选择；已有任务时也一样，不再只在空列表里出现。
+    var showPresetPicker by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
@@ -143,7 +148,7 @@ internal fun ScheduledTasksScreen(
                     CouiTopAppBarIconButton(
                         icon = COUIIcons.Add,
                         contentDescription = createLabel,
-                        onClick = { onNavigate(AppRoute.ScheduledTaskEditor()) },
+                        onClick = { showPresetPicker = true },
                     )
                 },
             ) {
@@ -205,7 +210,7 @@ internal fun ScheduledTasksScreen(
                     MiuixTopBarActionButton(
                         icon = MiuixIcons.Glass.Add,
                         contentDescription = createLabel,
-                        onClick = { onNavigate(AppRoute.ScheduledTaskEditor()) },
+                        onClick = { showPresetPicker = true },
                     )
                 },
             ) {
@@ -262,6 +267,74 @@ internal fun ScheduledTasksScreen(
                             onToggle = { checked -> onToggleEnabled(task, checked) },
                         )
                     }
+                }
+            }
+        }
+    }
+
+    // 快速任务选择：新建任务前先让用户选模板，「空白任务」作为最后一项兜底。
+    val pickerTitle = stringResource(R.string.scheduled_new_picker_title)
+    when (LocalUiStyle.current) {
+        AppearanceUiStyle.COUI -> {
+            CouiBottomSheet(
+                show = showPresetPicker,
+                title = pickerTitle,
+                onDismissRequest = { showPresetPicker = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ScheduledTaskPresets.all.forEach { preset ->
+                        CouiPreference(
+                            title = stringResource(preset.titleRes),
+                            summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${
+                                stringResource(preset.subtitleRes)
+                            }",
+                            onClick = {
+                                showPresetPicker = false
+                                onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id))
+                            },
+                        )
+                    }
+                    CouiPreference(
+                        title = stringResource(R.string.scheduled_new_blank_title),
+                        summary = stringResource(R.string.scheduled_new_blank_subtitle),
+                        onClick = {
+                            showPresetPicker = false
+                            onNavigate(AppRoute.ScheduledTaskEditor())
+                        },
+                    )
+                    Spacer(Modifier.size(8.dp))
+                }
+            }
+        }
+        AppearanceUiStyle.MIUIX -> {
+            GlassBottomSheet(
+                show = showPresetPicker,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = pickerTitle,
+                onDismissRequest = { showPresetPicker = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ScheduledTaskPresets.all.forEach { preset ->
+                        ArrowPreference(
+                            title = stringResource(preset.titleRes),
+                            summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${
+                                stringResource(preset.subtitleRes)
+                            }",
+                            onClick = {
+                                showPresetPicker = false
+                                onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id))
+                            },
+                        )
+                    }
+                    ArrowPreference(
+                        title = stringResource(R.string.scheduled_new_blank_title),
+                        summary = stringResource(R.string.scheduled_new_blank_subtitle),
+                        onClick = {
+                            showPresetPicker = false
+                            onNavigate(AppRoute.ScheduledTaskEditor())
+                        },
+                    )
+                    Spacer(Modifier.size(8.dp))
                 }
             }
         }

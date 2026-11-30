@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 清單頁與健康檢查 -->
+    <string name="scheduled_new_blank_title">空白任務</string>
+    <string name="scheduled_new_blank_subtitle">從零開始，所有選項自己配</string>
+    <string name="scheduled_new_picker_title">新增任務</string>
     <string name="scheduled_section_quick_start">快速開始</string>
     <string name="scheduled_empty_hint">排程任務會在背景靜默執行，只在有需要你關注的結果時通知；你也可以直接在對話中對 Eta 說「每天晚上十點幫我總結今天的重要通知」。</string>
     <string name="scheduled_section_all_tasks">全部任務 · %1$d/%2$d 已開啟</string>

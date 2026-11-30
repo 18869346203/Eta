@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -101,6 +102,25 @@ fun AgentAppTheme(
     // 切换 UI 样式时移动同一内容树，保留导航栈、页面草稿与正在运行的任务状态。
     val scopedContent = remember { movableContentOf { currentContent() } }
 
+    // COUI / Miuix 的 overscroll、backdrop 这类 Modifier.Node 会在 measure 阶段读
+    // CompositionLocal（LocalDensity / LocalWindowInfo / LocalMaterialBackdrop …）。
+    // 直接把内容树从一棵宿主移到另一棵时，节点 detach 与下一次 measure 之间存在窗口，
+    // 期间读到 CompositionLocal 就抛 "Cannot read CompositionLocal because the Modifier
+    // node is not currently attached."（切换主题时闪退就是这个）。
+    // 做法：样式变化时先把内容树整体移出 composition，等一帧让所有节点完成 detach，
+    // 再挂到新样式的宿主里。movableContentOf 会保留 remember 状态，只多一帧空白。
+    var mountedStyle by remember { mutableStateOf(appearance.uiStyle) }
+    var contentMounted by remember { mutableStateOf(true) }
+    LaunchedEffect(appearance.uiStyle) {
+        if (appearance.uiStyle == mountedStyle) return@LaunchedEffect
+        contentMounted = false
+        withFrameNanos { }
+        mountedStyle = appearance.uiStyle
+        withFrameNanos { }
+        contentMounted = true
+    }
+    val effectiveStyle = mountedStyle
+
     MiuixTheme(controller = controller) {
         val baseMiuixColors = MiuixTheme.colorScheme
         val pureBlack = appearance.monetEnabled && appearance.pureBlackEnabled && isDark
@@ -116,13 +136,13 @@ fun AgentAppTheme(
         }
         val themedMiuixColors = remember(
             baseMiuixColors,
-            appearance.uiStyle,
+            effectiveStyle,
             pureBlack,
             isDark,
             couiNative,
         ) {
             when {
-                appearance.uiStyle == AppearanceUiStyle.COUI -> {
+                effectiveStyle == AppearanceUiStyle.COUI -> {
                     val accentContainer = couiNative.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
                     baseMiuixColors.copy(
                         primary = couiNative.primary,
@@ -164,13 +184,17 @@ fun AgentAppTheme(
             CompositionLocalProvider(
                 LocalContentColor provides themedMiuixColors.onBackground,
                 LocalAppearanceSettings provides appearance,
-                LocalUiStyle provides appearance.uiStyle,
+                LocalUiStyle provides effectiveStyle,
             ) {
                 // COUI 主题无条件提供：会话分类、GitHub 账号两个页面只写了 COUI 版式，
                 // 在 MIUIX 样式下如果没有 COUITheme，COUITheme.colorScheme 会回落到
                 // LocalColors 的默认值 lightColorScheme()，深色模式里整页变成浅色。
                 COUITheme(colors = couiNative) {
-                    if (appearance.uiStyle == AppearanceUiStyle.COUI) {
+                    if (!contentMounted) {
+                        // 样式切换的空档帧：内容树整棵移出 composition，让所有 Modifier.Node
+                        // 完成 detach；下一帧再挂到新样式宿主，避免节点在未挂载时读 CompositionLocal。
+                        Box(Modifier.fillMaxSize())
+                    } else if (effectiveStyle == AppearanceUiStyle.COUI) {
                         // 使用 colors 重载避免拉入 COUI ThemeController 对 material-color-utilities 5.0
                         // 旧包的静态引用（Miuix 0.9.5-beta02 已升级至 6.0.0）；显式补齐 COUI LocalContentColor，
                         // 避免深色模式下 COUI 组件回退到默认黑色内容色。
