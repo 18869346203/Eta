@@ -8,6 +8,51 @@
 
 ---
 
+## fork.14（2026-11-30）设置页 8 组重排 + 分组可折叠；侧栏控制台可自定义
+
+### 设置页按功能重排（方案 A）
+
+原来的 6 组是「LLM 提供商 / 上下文与扩展 / 工具 / 通用 / 权限 / 关于」，其中
+「上下文与扩展」塞了 10 项（模型行为 + 可插拔能力 + 账号 + 提示词边界），
+「工具」把能力开关和诊断混在一起。重排为 8 组，两套风格（COUI / MIUIX）同步：
+
+| 分组 | 条目 |
+|---|---|
+| 模型与对话 | 模型提供商、默认启用思考、默认思考深度、自动压缩上下文、自动生成对话标题、提示词与工具边界 |
+| 能力扩展 | 技能、MCP 服务器、子代理、定时任务、记忆、角色 |
+| 工具与执行 | 工具列表、网页搜索与读取、AI 生图、后台虚拟屏执行、Linux 工具环境、Root 与系统增强 |
+| 权限与保活 | 悬浮窗权限、无障碍增强工具（含强制保持无障碍） |
+| 外观与交互 | 外观与主题、语音、语言、运行期间保持屏幕常亮、启动时新建对话 |
+| 账号与数据 | GitHub 账号、数据备份 |
+| 诊断 | 功能自检、极致自动排查 |
+| 关于 | 版本、检查更新、问题反馈、源代码 |
+
+实现细节：
+- COUI 侧 `CouiPreferenceGroup` 新增 `collapsible / collapsed / onToggleCollapse`，
+  `CouiSectionTitle` 新增 `onClick`（**必须放在 `trailing` 之前**，否则调用方
+  `CouiSectionTitle(text) { ... }` 的尾随 lambda 会绑到 `onClick` 上，编译期报
+  「@Composable invocations can only happen from the context of a @Composable function」）；
+- MIUIX 侧新增 `SettingsGroupHeaderMiuix`（SmallTitle + 箭头，整行可点），
+  收起时直接不渲染 `SettingsGroupCard`；
+- 折叠状态存 `Prefs.Keys.AGENT_SETTINGS_COLLAPSED_GROUPS`（StringSet），杀进程保持；
+- 新增 7 个分组标题字符串（三语）。**英文里的 `&` 必须写成 `&amp;`**，
+  否则 AAPT 报 `The entity name must immediately follow the '&'`；
+- `SettingsSearchIndex` 跟随搬家：14 条 `groupRes` 改到新分组，
+  并删掉 fork.8 已移除的「全局浮窗助手」死条目。
+
+### 侧栏控制台自定义
+
+- `WorkbenchEntry` 增加稳定 `id`（models / characters / skills / memory / prompt / mcp / schedules / categories）；
+- 隐藏集合存 `Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS`（StringSet）；
+- 控制台末尾固定一条「自定义控制台」，弹窗里勾选即显示、取消即隐藏；
+  这一条本身不可隐藏，否则把入口全关掉就再也打不开了；
+- 只影响侧栏控制台，不动设置页与路由。
+
+产物：`Eta-v3.5-fork.14+f94185b.apk`（23,987,249 B，
+SHA-256 `45c40794…f2ad9`），commit `1909a35`，run `46329410047`。
+
+---
+
 ## fork.13（2026-11-29）侧栏：分类里没有会话就不占位
 
 **用户口径**：分类下没会话时不要在侧栏留一个空标题，只显示有内容的分组。
