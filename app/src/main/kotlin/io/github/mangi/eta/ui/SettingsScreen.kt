@@ -70,6 +70,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -165,19 +169,29 @@ private fun SettingsGroupHeaderMiuix(
     collapsed: Boolean,
     onToggle: () -> Unit,
 ) {
+    // 分组标题自己排版而不用 SmallTitle：默认字号 13sp 太细太小，
+    // 在设置页这种一级导航上不够显眼，改成 17sp / SemiBold 并统一左右留白。
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(start = 24.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
             .clickable(role = Role.Button, onClick = onToggle),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SmallTitle(text = title, modifier = Modifier.weight(1f))
+        Text(
+            text = title,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+            style = MiuixTheme.textStyles.body1,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
         Icon(
             imageVector = if (collapsed) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowDown,
             contentDescription = if (collapsed) "展开" else "收起",
-            modifier = Modifier
-                .padding(end = 20.dp)
-                .size(18.dp),
+            modifier = Modifier.size(20.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }

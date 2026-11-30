@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,10 +37,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.BasicComponentDefaults
 import io.github.suqi8.coui.kmp.basic.Card
@@ -50,6 +53,7 @@ import io.github.suqi8.coui.kmp.basic.CardListPosition
 import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.basic.Switch
+import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.CheckboxPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
@@ -368,25 +372,52 @@ internal fun CouiPreferenceGroup(
 ) {
     Column(modifier.fillMaxWidth()) {
         if (!title.isNullOrEmpty()) {
-            CouiSectionTitle(
-                text = title,
-                trailing = {
-                    headerActions()
-                    if (collapsible) {
-                        CouiIcon(
-                            imageVector = if (collapsed) {
-                                Icons.Rounded.KeyboardArrowRight
-                            } else {
-                                Icons.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = if (collapsed) "展开" else "收起",
-                            modifier = Modifier.size(16.dp),
-                            tint = COUITheme.colorScheme.labelSecondary,
-                        )
-                    }
-                },
-                onClick = if (collapsible) onToggleCollapse else null,
-            )
+            // 分组标题自己排版：COUI 默认的 SmallTitle / PreferenceCategory 只有 12–14sp，
+            // 在设置页这种一级导航上偏小偏细，统一抬到 17sp / SemiBold。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = CouiPageDefaults.horizontalMargin + 8.dp,
+                        end = CouiPageDefaults.horizontalMargin,
+                        top = 18.dp,
+                        bottom = 8.dp,
+                    )
+                    .then(
+                        if (collapsible) {
+                            Modifier.clickable(role = Role.Button, onClick = onToggleCollapse ?: {})
+                        } else {
+                            Modifier
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() },
+                    style = COUITheme.textStyles.bodyXL.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = COUITheme.colorScheme.labelPrimary,
+                    maxLines = 1,
+                )
+                headerActions()
+                if (collapsible) {
+                    CouiIcon(
+                        imageVector = if (collapsed) {
+                            Icons.Rounded.KeyboardArrowRight
+                        } else {
+                            Icons.Rounded.KeyboardArrowDown
+                        },
+                        contentDescription = if (collapsed) "展开" else "收起",
+                        modifier = Modifier.size(20.dp),
+                        tint = COUITheme.colorScheme.labelSecondary,
+                    )
+                }
+            }
         }
         if (collapsed) {
             // 收起态只留标题，卡片整个跳过；给一段小间距避免标题贴着下一组。
