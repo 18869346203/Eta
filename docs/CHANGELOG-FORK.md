@@ -8,6 +8,77 @@
 
 ---
 
+## fork.21（2026-12-01）参考来源结构化：正文不再插角标
+
+### 问题
+
+旧实现 `CitationFormatter.apply(text, annotations)` 把 `[[1]](<url>)` 角标直接插进正文，
+末尾再拼一段「来源：- [1] [标题](url)」：
+
+1. **正文被污染**——复制回答会带出一串 Markdown 链接；
+2. **来源不可交互**——只是文本，点不开面板、看不到域名；
+3. **Gemini 字节偏移换算是 bug 温床**——`start_index/end_index` 是 UTF-8 字节偏移，
+   要逐字符累加算字符位置，越界就整体降级成末尾列表。
+
+### 改法
+
+**数据层**
+
+- 新增 `agent/model/format/CitationSource.kt`：`@Serializable data class(url, title)`；
+- `CitationFormatter` 从「拼字符串」改为 `normalize` / `merge`：过滤非 HTTP(S)、
+  按 URL 去重（先到的空标题可被后到的非空标题补上）、上限 64 条 /
+  URL 2048 字符 / 标题 240 字符（空白折叠）；
+- `GeminiCitationFormatter` 从 `apply(text, annotations)` 改为 `extract(annotations)`，
+  整套字节偏移换算删除。
+
+**收集层**
+
+- `AgentLoop` 新增 `fetchedWebSources` / `searchedWebSources`，从 `fetch_url` /
+  `web_search` 的工具结果 JSON（必须 `ok=true`）里抽真实 URL 与标题。
+  **失败结果被跳过**——避免把失败请求的目标当来源；
+- 一轮结束时（工具批次跑完、assistant 自然结束前）把累计来源通过
+  `AssistantBlockEnd.sources` 补发一次，所以本地工具产生的来源也能落到 UI；
+- `ProviderEvent.BlockEnd` 与 `AgentEvent.AssistantBlockEnd` 都加 `sources`；
+- `AgentRuntimeWire` 用 `sources_json` 传输，解码时再 `normalize` 一次。
+
+**展示层**
+
+- `AgentChatUiState`：`searchSuggestionsHtml` 换成 `sources: List<MessageSourceUi>`；
+  新增 `MessageSourceUi(url, title)` 带 `host` 派生属性（去掉 `www.`）；
+- 新增 `ui/components/MessageSourcesSheet.kt`：回答底部「N 个来源」胶囊，
+  点开抽屉（COUI `CouiBottomSheet` / MIUIX `GlassBottomSheet`），
+  逐条序号 / 标题 / 域名，点击外部浏览器打开；
+- `ChatMessageItem` 在回答显现完成后渲染，动画与复制操作行一致。
+
+**清理**（与上游 `1a36a162` 一致）
+
+- 删除 `SearchSuggestionsPayload`、`SearchSuggestionsBudget` 及全部引用；
+- 删除 `AgentEvent.SearchSuggestions`、`ProviderEvent.SearchSuggestions`；
+- 删除 `supportsSearchSuggestions` 配置项与 `constrainPresentation`；
+- Gemini 的 `pendingSuggestions` 待定队列一并移除。
+
+### 编译踩的两个坑
+
+1. `bundle.getString("sources_json")?.let(::decodeCitationSources).orEmpty()` 类型推断失败
+   （`List<T>?.orEmpty()` 接收者不匹配），改成直接传参的显式调用；
+2. `GeminiInteractionsStream` 里 `emitSuggestions` / `formattedText` 的残留调用，
+   前者删除，后者换 `plainText`。
+
+### 实机验证（2026-12-01）
+
+- 安装包 dex 内确认：`CitationSource` / `sources_json` / `MessageSourceUi` /
+  “个来源” / “参考来源” 均存在；`SearchSuggestionsPayload` / `Budget` /
+  `search_suggestions` / `supports_search_suggestions` 均不存在；
+- 实际调用 `fetch_url https://kotlinlang.org` 后，界面出现「1 个来源」胶囊；
+  点击后抽屉显示 `参考来源 · 1` / `1` / `Kotlin Programming Language` / `kotlinlang.org`；
+- 正文搜 `[[数字` 命中 0，「来源：」命中 0；
+- `logcat -b crash` FATAL 计数 0。
+
+产物：`Eta-v3.5-fork.21+f94185b.apk`（23,991,961 B，
+SHA-256 `5608c81e…d135`），commit `16bf78b`，run `46525934838`。
+
+---
+
 ## fork.18（2026-11-30）用户气泡底色强化 + 设置页分组标题放大
 
 > 注意：本节是 `3.5-fork.18`。文件下方另有一节旧的 `fork.18 / 17 / 16 / 15 / 14`
