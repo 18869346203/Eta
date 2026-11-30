@@ -334,8 +334,8 @@ internal fun CouiItem(
 internal fun CouiSectionTitle(
     text: String,
     modifier: Modifier = Modifier,
-    trailing: @Composable RowScope.() -> Unit = {},
     onClick: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val clickModifier = if (onClick != null) {
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
