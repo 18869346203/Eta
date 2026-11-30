@@ -8,6 +8,46 @@
 
 ---
 
+## fork.18（2026-11-30）用户气泡底色强化 + 设置页分组标题放大
+
+> 注意：本节是 `3.5-fork.18`。文件下方另有一节旧的 `fork.18 / 17 / 16 / 15 / 14`
+> 属于 `3.4.4-fork.N` 那套旧编号，两者不是同一个版本。
+
+### 用户气泡底色太淡
+
+**现象**：对话里自己发的那条消息，气泡背景几乎看不出边界。
+
+**原实现**：COUI 用固定色 `0xFFEEF2FA`（浅色）/ `0xFF202634`（深色），
+浅色下和白底几乎一样；MIUIX 用 `surfaceContainerHigh`，只比对话背景高一档叠加色。
+
+**改法**（`ui/components/ChatMessageItem.kt`）：
+
+- COUI：`cardBackground` 向 `accent` 混合 16%（深色 26%），保留 accent 描边；
+- MIUIX：新增 `miuixUserBubbleColor(isDark)`，`surfaceContainerHigh` 向 `primary`
+  混合 14%（深色 24%），补 1dp primary 描边；
+- 两者都保持不透明——叠加色带 alpha 会透出下层内容。
+
+### 设置页分组标题偏小偏细
+
+**现象**：设置页 8 个分组标题（模型与对话 / 能力扩展 …）在 1220×2656 / density 520 上
+看起来又小又淡，作为一级导航不够醒目。
+
+**原实现**：COUI 走 `SmallTitle`（12sp Medium）或 `PreferenceCategory`（buttonM 14sp）；
+MIUIX 走 `SmallTitle`（bodyXS 12sp）。
+
+**改法**：
+
+- `SettingsScreen.kt` 的 `SettingsGroupHeaderMiuix`：不再用 `SmallTitle`，自绘 Row + Text，
+  **17sp / SemiBold / onSurface**，留白 24dp–20dp、上下 18dp–8dp，箭头 18dp→20dp；
+- `coui/CouiPreferenceRows.kt` 的 `CouiPreferenceGroup`：标题不再走 `CouiSectionTitle`，
+  改自绘 Row + Text（bodyXL 基础上 **17sp / SemiBold**），箭头同样 20dp；
+- 两套都保留 `heading()` 无障碍语义。
+
+产物：`Eta-v3.5-fork.18+f94185b.apk`（23,990,117 B，
+SHA-256 `23e5e87e…138b`），commit `2741df5`，run `46355719378`。
+
+---
+
 ## fork.17（2026-11-30）侧栏收成「按名称分组 / 按时间分组」两个容器
 
 **现象**：侧栏控制台下面，每个分类各占一行（Skyward / ETA / 其他 / 模块 …），
