@@ -563,13 +563,15 @@ private fun UserMessageBubble(
         if (uiStyle == AppearanceUiStyle.COUI && !assistantOverlay) {
             val couiDark = CouiTheme.isDark
             val couiColors = CouiPageDefaults.themeColors()
-            // 用户气泡底色：表面色向主题强调色混合，保证不透明且与对话背景明显区分；
-            // 深色下混得更多（否则深色表面本来就深，气泡会糊进背景）。
-            val couiBubbleBg = lerp(
-                CouiTheme.colorScheme.cardBackground,
-                couiColors.accent,
-                if (couiDark) 0.26f else 0.16f,
-            )
+            // 用户气泡底色：
+            // - 浅色：向 accent 混一点，拿到淡淡的主色调，和纯白背景拉开；
+            // - 深色：**不混 accent**，改向白色混。深色背景本来就深，混主题色会变成一块
+            //   突兀的蓝紫（截图反馈「不搭配」），向白混得到中性深灰，观感统一。
+            val couiBubbleBg = if (couiDark) {
+                lerp(CouiTheme.colorScheme.cardBackground, Color.White, 0.10f)
+            } else {
+                lerp(CouiTheme.colorScheme.cardBackground, couiColors.accent, 0.16f)
+            }
             val destructiveColor = CouiTheme.colorScheme.error
             val copyText = stringResource(R.string.ui_copy_4edd1d)
             val editText = stringResource(R.string.ui_edit_a7f814)
@@ -631,7 +633,12 @@ private fun UserMessageBubble(
                                     } else {
                                         Modifier.border(
                                             width = 1.dp,
-                                            color = couiColors.accent.copy(alpha = if (couiDark) 0.42f else 0.30f),
+                                            color = if (couiDark) {
+                                                // 深色下描边只用中性白，避免整条气泡泛蓝。
+                                                Color.White.copy(alpha = 0.14f)
+                                            } else {
+                                                couiColors.accent.copy(alpha = 0.30f)
+                                            },
                                             shape = UserBubbleShape,
                                         )
                                     },
@@ -755,9 +762,11 @@ private fun UserMessageBubble(
                                     if (!assistantOverlay && !isEditing) {
                                         Modifier.border(
                                             width = 1.dp,
-                                            color = MiuixTheme.colorScheme.primary.copy(
-                                                alpha = if (isDark) 0.42f else 0.28f,
-                                            ),
+                                            color = if (isDark) {
+                                                Color.White.copy(alpha = 0.13f)
+                                            } else {
+                                                MiuixTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                            },
                                             shape = bubbleShape,
                                         )
                                     } else {
@@ -804,11 +813,12 @@ private fun UserMessageBubble(
 @Composable
 private fun miuixUserBubbleColor(isDark: Boolean): Color {
     val scheme = MiuixTheme.colorScheme
-    return lerp(
-        scheme.surfaceContainerHigh,
-        scheme.primary,
-        if (isDark) 0.24f else 0.14f,
-    )
+    // 深色向白混出中性深灰，浅色向主色混出淡色块；深色混主题色会偏蓝紫，与黑背景不协调。
+    return if (isDark) {
+        lerp(scheme.surfaceContainerHigh, Color.White, 0.09f)
+    } else {
+        lerp(scheme.surfaceContainerHigh, scheme.primary, 0.14f)
+    }
 }
 
 /** 单行时左侧呈完整半胶囊弧度，右下角保留利落的 4dp 对话收角。 */
