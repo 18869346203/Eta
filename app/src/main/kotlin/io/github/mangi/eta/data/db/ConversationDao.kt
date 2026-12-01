@@ -203,9 +203,27 @@ internal interface ConversationDao : ChunkedTextDao {
     suspend fun contextCheckpoint(conversationId: String): ConversationContextCheckpointEntity? =
         contextCheckpointRow(conversationId)?.let { restoreCheckpoint(it) }
 
-    suspend fun restoreCheckpoint(row: ConversationContextCheckpointEntity) = row.copy(
-        historyJson = restoreText("conversation_context_checkpoints", row.conversationId, "history", row.historyJson),
-        journalJson = restoreText("conversation_context_checkpoints", row.conversationId, "journal", row.journalJson),
+    /**
+     * 读出 checkpoint 的完整文本。
+     *
+     * [journalMaxChars] 给备份链路用：journal 是运行时 transcript 缓存，单条能到 2600 万字符，
+     * 拼进内存需要两份（CharArray + String），在 growth limit 256MB 的机器上直接 OOM，
+     * 导致整个备份失败。备份时超限直接跳过它——真正的对话内容在 conversation_messages 里，
+     * 丢 journal 只影响「运行中断后恢复 transcript」这一个边缘能力。
+     * 正常读会话（不传上限）仍然完整还原。
+     */
+    suspend fun restoreCheckpoint(
+        row: ConversationContextCheckpointEntity,
+        journalMaxChars: Int = Int.MAX_VALUE,
+    ) = row.copy(
+        historyJson = restoreText(
+            "conversation_context_checkpoints", row.conversationId, "history", row.historyJson,
+            maxChars = journalMaxChars,
+        ),
+        journalJson = restoreText(
+            "conversation_context_checkpoints", row.conversationId, "journal", row.journalJson,
+            maxChars = journalMaxChars,
+        ),
     )
 
     @Query("SELECT * FROM conversation_state WHERE id = :id")
@@ -238,9 +256,16 @@ internal interface ConversationDao : ChunkedTextDao {
         }
     }
 
-    suspend fun restoreMessage(row: ConversationMessageEntity) = row.copy(
-        content = restoreText("conversation_messages", row.id, "content", row.content),
-        imagesJson = restoreText("conversation_messages", row.id, "images", row.imagesJson),
+    suspend fun restoreMessage(
+        row: ConversationMessageEntity,
+        textMaxChars: Int = Int.MAX_VALUE,
+    ) = row.copy(
+        content = restoreText(
+            "conversation_messages", row.id, "content", row.content, maxChars = textMaxChars,
+        ),
+        imagesJson = restoreText(
+            "conversation_messages", row.id, "images", row.imagesJson, maxChars = textMaxChars,
+        ),
     )
 
     @Upsert

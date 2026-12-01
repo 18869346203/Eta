@@ -101,6 +101,20 @@ internal object EtaBackupRepository {
     /** 每个定时任务最多带多少条运行记录进备份，避免备份被历史记录撑大。 */
     private const val SCHEDULED_RUN_LIMIT = 50
 
+    /**
+     * 备份时单条文本字段的上限（字符）。
+     *
+     * 分块文本还原要把整串拼进内存：CharArray 一份 + String 一份 = 体积两倍。
+     * 本机 journal 单条有 26,385,680 字符（约 26MB），两份就是 100MB+，
+     * 在 growth limit 只有 256MB 的设备上会直接
+     * `Failed to allocate a 106396248 byte allocation with 82281480 free bytes`
+     * ——这就是自动备份失败的现场。超限字段备份时跳过并记日志。
+     */
+    private const val BACKUP_TEXT_MAX_CHARS = 2_000_000
+
+    /** journal 是运行时 transcript 缓存，备份时上限更低；对话内容本身在 messages 里。 */
+    private const val BACKUP_JOURNAL_MAX_CHARS = 2_000_000
+
     suspend fun export(context: Context, output: OutputStream): EtaBackupSummary = withContext(Dispatchers.IO) {
         var phase = "prepare_export"
         try {
@@ -142,14 +156,20 @@ internal object EtaBackupRepository {
                     phase = "export_messages"
                     writer.beginArray(EtaBackupJsonStreams.MESSAGES)
                     exportRows({ dao.allMessageRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
-                        writer.record(ConversationMessageEntity.serializer(), dao.restoreMessage(raw))
+                        writer.record(
+                            ConversationMessageEntity.serializer(),
+                            dao.restoreMessage(raw, textMaxChars = BACKUP_TEXT_MAX_CHARS),
+                        )
                         messageCount++
                     }
                     writer.endArray()
                     phase = "export_checkpoints"
                     writer.beginArray(EtaBackupJsonStreams.CHECKPOINTS)
                     exportRows({ dao.contextCheckpointRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
-                        writer.record(ConversationContextCheckpointEntity.serializer(), dao.restoreCheckpoint(raw))
+                        writer.record(
+                            ConversationContextCheckpointEntity.serializer(),
+                            dao.restoreCheckpoint(raw, journalMaxChars = BACKUP_JOURNAL_MAX_CHARS),
+                        )
                     }
                     writer.endArray()
                     phase = "export_roleplay"

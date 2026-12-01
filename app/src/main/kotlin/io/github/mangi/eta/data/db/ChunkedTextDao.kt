@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import io.github.mangi.eta.core.AndroidAgentLogger
 
 /** 每行有界，文档总长不限；避免完整历史占用单个 CursorWindow 行。 */
 @Entity(tableName = "agent_text_chunks", primaryKeys = ["owner_table", "owner_id", "field", "chunk_index"])
@@ -46,16 +47,34 @@ internal interface ChunkedTextDao {
         return "$REFERENCE_PREFIX$count:${text.length}"
     }
 
-    suspend fun restoreText(table: String, owner: String, field: String, stored: String): String {
+    suspend fun restoreText(
+        table: String,
+        owner: String,
+        field: String,
+        stored: String,
+        maxChars: Int = Int.MAX_VALUE,
+    ): String {
         if (!stored.startsWith(REFERENCE_PREFIX)) return stored
         val parts = stored.removePrefix(REFERENCE_PREFIX).split(':')
         if (parts.size != 2) return ""
         val count = parts[0].toIntOrNull() ?: return ""
         val length = parts[1].toIntOrNull() ?: return ""
         if (count <= 0 || length <= 0) return ""
-        val result = StringBuilder()
+        if (length > maxChars) {
+            // 超大分块文本（单条 26M 字符的 journal 就是这种）在恢复时必然要把整串
+            // 拼进内存：CharArray 一份 + String 一份 = 体积的两倍，直接顶穿 256MB
+            // growth limit，备份整个失败。调用方传上限时按「跳过」处理并记日志。
+            AndroidAgentLogger.warn(
+                "Chunked text skipped: " + table + "/" + field + " chars=" + length + " limit=" + maxChars,
+            )
+            return ""
+        }
+        // 按引用里记录的精确长度预分配 CharArray，避免 StringBuilder 扩容翻倍：
+        // 26M 字符扩容时会一次性申请约 106MB（26M -> 53M 字符 x 2 字节）。
+        val buffer = CharArray(length)
+        var written = 0
         var offset = 0
-        while (offset < count) {
+        while (offset < count && written < length) {
             val page = textChunks(table, owner, field, minOf(32, count - offset), offset)
             // 分块缺失时返回已恢复的部分，不让整次读取失败：
             // 历史数据里存在悬空引用（例如 images_json 引用分块但分块被清理掉），
@@ -66,11 +85,28 @@ internal interface ChunkedTextDao {
                 if (chunk.chunkIndex != offset) return@forEach
                 offset++
                 progressed = true
-                result.append(chunk.content)
+                val text = chunk.content
+                val room = length - written
+                if (text.length <= room) {
+                    text.toCharArray(buffer, written, 0, text.length)
+                    written += text.length
+                } else {
+                    // 数据比记录的 length 长（历史脏数据）：只取装得下的部分。
+                    text.toCharArray(buffer, written, 0, room)
+                    written += room
+                }
             }
             if (!progressed) break
         }
-        return result.toString()
+        return if (written == length) String(buffer) else String(buffer, 0, written)
+    }
+
+    /** 分块文本的原始字符数；非分块引用返回 null。 */
+    fun chunkedTextLength(stored: String): Int? {
+        if (!stored.startsWith(REFERENCE_PREFIX)) return null
+        val parts = stored.removePrefix(REFERENCE_PREFIX).split(':')
+        if (parts.size != 2) return null
+        return parts[1].toIntOrNull()
     }
 
     companion object {
