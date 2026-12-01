@@ -79,6 +79,53 @@ SHA-256 `5608c81e…d135`），commit `16bf78b`，run `46525934838`。
 
 ---
 
+## fork.25（2026-12-01）备份 OOM 修复（含 fork.19–24 未发版内容）
+
+### 备份 OOM（fork.25，`872f3a7`）
+
+现场：自动备份失败
+`Failed to allocate a 106396248 byte allocation with 82281480 free bytes and 78MB until OOM`
+
+**根因（两条叠加）**：
+1. `ChunkedTextDao.restoreText` 用 StringBuilder 逐块拼接，26,385,680 字符的 journal
+   扩容时一次性申请 106,396,248 字节（26M → 53M 字符 × 2），与现场数字精确一致；
+2. 备份导出还原每条消息与 checkpoint 的完整文本，CharArray + String 两份驻留顶穿 256MB。
+
+**改法**：`restoreText` 按引用里的精确长度预分配 CharArray；新增 `maxChars` 超限跳过
+并记 WARN；备份链路上限 2,000,000 字符（journal 是 transcript 缓存，可跳过）；
+`AndroidManifest.xml` 加 `largeHeap`。
+
+### DB 闪退与数据丢失防护（fork.23 → fork.24，`ac3559a` → `51c5760`）
+
+fork.23 把 `DB_VERSION` 改成反射读 `@Database` 注解，但 Room 注解是
+`AnnotationRetention.BINARY`，运行时 `getAnnotation` 恒为 null →
+`error("EtaDatabase 缺少 @Database 注解")` → 启动必崩。fork.24 修复：
+
+- `DB_VERSION` 恢复 `internal const val = 32`，新增单测断言常量与
+  `EtaDatabase_Impl.getVersion()` 一致，CI 拦截漏改；
+- **移除 `fallbackToDestructiveMigration(dropAllTables = true)`**：缺迁移改为抛异常，
+  不再静默清库；
+- 新增 `guardAgainstDowngrade()`：磁盘库版本高于 schema 版本时直接拒绝启动，
+  不把库交给 Room（fork.23 → fork.21 的数据丢失就是降级清库造成的）；
+- 快照只在真正向上迁移（`version < DB_VERSION`）时生成，避免 fork.22 期间
+  常量漏改导致每次启动都复制 240MB 库、刷满快照槽位挤掉有效快照。
+
+### 参考来源结构化（fork.21/22，`6d28514` → `94eaa74`）
+
+对齐上游 `1a36a162` 剩余部分：回答来源落库（`conversation_messages.sources_json`，
+DB v31 → v32）、正文不再插角标、`MessageSourcesSheet`；同时修
+「空 reasoning_content 写入历史与 Chat Completions 请求」「深色模式下用户气泡改中性深灰」。
+
+### 侧栏（fork.17，`f62d9fa`）
+
+顶层收成「按名称分组 / 按时间分组」两个容器，点开分别是分类与日期；
+子级缩进一级、标题 17sp SemiBold；折叠状态沿用本地偏好，重启保持。
+
+产物：`Eta-v3.5-fork.25+f94185b.apk`（23,992,733 B，
+SHA-256 `1b8c554d…0ad`），commit `872f3a7`，run `46547070428`。
+
+---
+
 ## fork.18（2026-11-30）用户气泡底色强化 + 设置页分组标题放大
 
 > 注意：本节是 `3.5-fork.18`。文件下方另有一节旧的 `fork.18 / 17 / 16 / 15 / 14`
