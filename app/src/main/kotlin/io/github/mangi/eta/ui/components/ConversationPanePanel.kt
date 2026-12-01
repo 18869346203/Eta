@@ -1840,8 +1840,8 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
  * 父级收起时调用方已提前 return，这里只处理父级展开后的内容。
  */
 /**
- * 会话区：每个分组（顶层容器、其下每个分类 / 每个日期）各自渲染成一张独立卡片，
- * 卡片内是「分组标题行 + 该组会话行」，二级分组卡片叠在顶层卡片内并略微内缩。
+ * 会话区：每个分组的标题行各自一块背景（顶层容器与其下每个分类 / 日期），
+ * 展开后的会话行保持原样——不额外套背景，选中态仍是原来的玻璃框。
  */
 private fun LazyListScope.appendConversationRows(
     group: ConversationDrawerGroup,
@@ -1862,32 +1862,29 @@ private fun LazyListScope.appendConversationRows(
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onMoveRequested: (ConversationSummaryUi) -> Unit,
 ) {
-    item(key = "group-" + group.section.key()) {
-        ConversationGroupCard(
-            group = group,
-            nested = false,
-            isFirstSection = isFirstSection,
-            hasWorkbenchAbove = hasWorkbenchAbove,
-            containerColor = containerColor,
-            selecting = selecting,
-            selectedConversationIds = selectedConversationIds,
-            selectedConversationId = selectedConversationId,
-            collapsedSections = collapsedSections,
-            onToggleSection = onToggleSection,
-            onNewConversationInCategory = onNewConversationInCategory,
-            miuixBackdrop = miuixBackdrop,
-            onConversationSelected = onConversationSelected,
-            onConversationTogglePin = onConversationTogglePin,
-            onConversationRename = onConversationRename,
-            onConversationExport = onConversationExport,
-            onConversationDelete = onConversationDelete,
-            onMoveRequested = onMoveRequested,
-        )
-    }
+    appendGroupRows(
+        group = group,
+        nested = false,
+        isFirstSection = isFirstSection,
+        hasWorkbenchAbove = hasWorkbenchAbove,
+        containerColor = containerColor,
+        selecting = selecting,
+        selectedConversationIds = selectedConversationIds,
+        selectedConversationId = selectedConversationId,
+        collapsedSections = collapsedSections,
+        onToggleSection = onToggleSection,
+        onNewConversationInCategory = onNewConversationInCategory,
+        miuixBackdrop = miuixBackdrop,
+        onConversationSelected = onConversationSelected,
+        onConversationTogglePin = onConversationTogglePin,
+        onConversationRename = onConversationRename,
+        onConversationExport = onConversationExport,
+        onConversationDelete = onConversationDelete,
+        onMoveRequested = onMoveRequested,
+    )
 }
 
-@Composable
-private fun ConversationGroupCard(
+private fun LazyListScope.appendGroupRows(
     group: ConversationDrawerGroup,
     nested: Boolean,
     containerColor: Color,
@@ -1910,9 +1907,92 @@ private fun ConversationGroupCard(
     val sectionKey = group.section.key()
     val collapsed = sectionKey in collapsedSections
     val categoryId = (group.section as? ConversationDrawerSection.Category)?.id
+
+    item(key = "header-" + sectionKey) {
+        ConversationSectionCard(
+            group = group,
+            nested = nested,
+            isFirstSection = isFirstSection,
+            hasWorkbenchAbove = hasWorkbenchAbove,
+            containerColor = containerColor,
+            collapsed = collapsed,
+            onToggleCollapse = { onToggleSection(sectionKey) },
+            onNewConversationInSection = if (categoryId != null) {
+                { onNewConversationInCategory(categoryId) }
+            } else {
+                null
+            },
+        )
+    }
+    if (collapsed) return
+
+    items(
+        items = group.items,
+        key = { it.id },
+    ) { conversation ->
+        ConversationHistoryRow(
+            conversation = conversation,
+            selected = if (selecting) {
+                selectedConversationIds[conversation.id] == true
+            } else {
+                conversation.id == selectedConversationId
+            },
+            miuixBackdrop = miuixBackdrop,
+            onClick = {
+                if (selecting) {
+                    if (selectedConversationIds[conversation.id] == true) {
+                        selectedConversationIds.remove(conversation.id)
+                    } else {
+                        selectedConversationIds[conversation.id] = true
+                    }
+                } else {
+                    onConversationSelected(conversation.id)
+                }
+            },
+            onTogglePin = { onConversationTogglePin(conversation) },
+            onRename = { onConversationRename(conversation) },
+            onExport = { onConversationExport(conversation) },
+            onDelete = { onConversationDelete(conversation) },
+            onMoveToCategory = { onMoveRequested(conversation) },
+        )
+    }
+
+    group.children.forEach { child ->
+        appendGroupRows(
+            group = child,
+            nested = true,
+            containerColor = containerColor,
+            selecting = selecting,
+            selectedConversationIds = selectedConversationIds,
+            selectedConversationId = selectedConversationId,
+            collapsedSections = collapsedSections,
+            onToggleSection = onToggleSection,
+            onNewConversationInCategory = onNewConversationInCategory,
+            miuixBackdrop = miuixBackdrop,
+            onConversationSelected = onConversationSelected,
+            onConversationTogglePin = onConversationTogglePin,
+            onConversationRename = onConversationRename,
+            onConversationExport = onConversationExport,
+            onConversationDelete = onConversationDelete,
+            onMoveRequested = onMoveRequested,
+        )
+    }
+}
+
+/** 分组标题行：自带一块圆角背景，二级分组叠在顶层下方并缩进、用混合色分层。 */
+@Composable
+private fun ConversationSectionCard(
+    group: ConversationDrawerGroup,
+    nested: Boolean,
+    containerColor: Color,
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit,
+    onNewConversationInSection: (() -> Unit)?,
+    isFirstSection: Boolean = false,
+    hasWorkbenchAbove: Boolean = false,
+) {
     val shape = remember { RoundedCornerShape(ConversationPanelMetrics.GroupCardCornerRadius) }
     val baseCardColor = conversationPaneCardColor()
-    // 二级卡片叠在顶层卡片上，用与侧栏底色混合出来的中间色分层，避免同色看不出边界。
     val cardColor = if (nested) lerp(baseCardColor, containerColor, 0.55f) else baseCardColor
 
     Column(
@@ -1923,7 +2003,7 @@ private fun ConversationGroupCard(
                     (if (nested) ConversationPanelMetrics.GroupCardNestedIndent else 0.dp),
                 end = ConversationPanelMetrics.PaneHorizontalPadding,
                 top = when {
-                    nested -> 4.dp
+                    nested -> 6.dp
                     isFirstSection && hasWorkbenchAbove -> ConversationPanelMetrics.FirstSectionTopPadding
                     isFirstSection -> 8.dp
                     else -> ConversationPanelMetrics.GroupCardGap
@@ -1940,64 +2020,9 @@ private fun ConversationGroupCard(
             collapsible = true,
             nested = nested,
             insideCard = true,
-            onToggleCollapse = { onToggleSection(sectionKey) },
-            onNewConversationInSection = if (categoryId != null) {
-                { onNewConversationInCategory(categoryId) }
-            } else {
-                null
-            },
+            onToggleCollapse = onToggleCollapse,
+            onNewConversationInSection = onNewConversationInSection,
         )
-        if (!collapsed) {
-            group.items.forEach { conversation ->
-                ConversationHistoryRow(
-                    conversation = conversation,
-                    selected = if (selecting) {
-                        selectedConversationIds[conversation.id] == true
-                    } else {
-                        conversation.id == selectedConversationId
-                    },
-                    miuixBackdrop = miuixBackdrop,
-                    horizontalPadding = 0.dp,
-                    onClick = {
-                        if (selecting) {
-                            if (selectedConversationIds[conversation.id] == true) {
-                                selectedConversationIds.remove(conversation.id)
-                            } else {
-                                selectedConversationIds[conversation.id] = true
-                            }
-                        } else {
-                            onConversationSelected(conversation.id)
-                        }
-                    },
-                    onTogglePin = { onConversationTogglePin(conversation) },
-                    onRename = { onConversationRename(conversation) },
-                    onExport = { onConversationExport(conversation) },
-                    onDelete = { onConversationDelete(conversation) },
-                    onMoveToCategory = { onMoveRequested(conversation) },
-                )
-            }
-            group.children.forEach { child ->
-                ConversationGroupCard(
-                    group = child,
-                    nested = true,
-                    containerColor = containerColor,
-                    selecting = selecting,
-                    selectedConversationIds = selectedConversationIds,
-                    selectedConversationId = selectedConversationId,
-                    collapsedSections = collapsedSections,
-                    onToggleSection = onToggleSection,
-                    onNewConversationInCategory = onNewConversationInCategory,
-                    miuixBackdrop = miuixBackdrop,
-                    onConversationSelected = onConversationSelected,
-                    onConversationTogglePin = onConversationTogglePin,
-                    onConversationRename = onConversationRename,
-                    onConversationExport = onConversationExport,
-                    onConversationDelete = onConversationDelete,
-                    onMoveRequested = onMoveRequested,
-                )
-            }
-            Spacer(Modifier.height(ConversationPanelMetrics.GroupCardInnerBottomPadding))
-        }
     }
 }
 
