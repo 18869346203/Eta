@@ -66,6 +66,23 @@ fork 当时是 `0.9.5-beta03`（比上游动手时的 beta04 还低两档），�
 - `MiuixTopBarBackdrop` 渐进模糊顶部渐变遮罩对齐 `GlassTopAppBar`：混合色 alpha 0.3→0.2，
   叠加 6 段 scrim（0.50→透明）与 `GlassTopAppBar` 视觉一致。
 
+### 三、字号调整（同批，未跳版本号）
+
+- 侧栏分组标题（「按名称分组」「按时间分组」与二级分类名）原来用 `footnote1`/`buttonM`，比控制台入口行小一档。
+  改为与控制台入口同款：COUI 走 `couiTextStyle(CouiTextKind.ItemTitle)`，MIUIX 走
+  `body1.copy(fontSize = 15.sp)`；`CouiText` 增加可选 `style` 覆盖参数。
+- 对话正文 16sp → 15sp、行高 25 → 24，标题层级 20/18/16.5/16 → 19/17.5/16/15。
+
+### 四、测试源集修复
+
+`testDebugUnitTest` 在 rebase 分支从未跑过，一跑就是 190 个编译错误：
+
+- 删除 7 个引用 fork 不存在类的死测试（ColorOs*2、HyperOs*3、ContextualSearchCallerPolicy、AssistantBinding）；
+- `ConversationMessageEntity` 位置参数改命名参数（fork 在 `type` 前插了 `createdAt`，16 处）；
+- 修 `agent.model.provider.*` / `agent.runtime.ipc.*` 包路径（fork 未跟上游那批拆分）；
+- 删掉 Kimi 供应商断言（fork 没有该内置供应商）；
+- 补 `ConversationSidePaneScaffold.onOpenPromptStudio` 与 `AgentSkillsScreen.onOpenMarket` 参数。
+
 ### 验证
 
 - 移植上游 `AgentAppStateConversationTitleTest`（471 行，6 个用例）：首轮生成一次、
