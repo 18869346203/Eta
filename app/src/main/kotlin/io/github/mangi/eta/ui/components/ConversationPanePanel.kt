@@ -348,7 +348,8 @@ internal fun ConversationPanePanel(
                                 }
                             }
                         }
-                    }                    ConversationPaneTopBar(
+                    }
+                    ConversationPaneTopBar(
                         containerColor = containerColor,
                         couiBackdrop = couiBackdrop,
                         miuixBackdrop = miuixBackdrop,
