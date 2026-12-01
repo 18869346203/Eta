@@ -8,6 +8,73 @@
 
 ---
 
+## fork.26（2026-12-01）跟进上游两项：角色会话自动标题 + Miuix 0.9.5-rc01
+
+### 来源
+
+上游 `Mangi-11/Eta` 两个提交，之前挂在「可选跟进」里没做：
+
+- `f93a4989` feat(roleplay): 支持角色会话自动生成标题并即时同步角色信息变更（Refs #315）
+- `b16f31b6` chore(deps): 升级 Miuix 至 0.9.5-rc01 并适配玻璃抽屉与渐进模糊
+
+fork 的目录结构与上游 v4.0.0 不同（`ui/state/` → `ui/app/`、`ui/screens/providers/` →
+`ui/pages/providers/`、`components/chat/SubagentActivitySheet.kt` → `components/`、
+`TopBarBackdrop.kt` → `MiuixTopBarBackdrop.kt`、无 `ConversationSummaryProjector.kt`），
+两个补丁都不能 `git apply`，按文件逐个手工移植。
+
+### 一、角色会话自动标题（f93a4989）
+
+fork 之前只做了半套：`sendCurrentMessage` 里放开了 `state.roleplay != null` 的排除，
+但 `maybeGenerateConversationTitle` 仍靠 `roleplayPlaceholder` 判断，导致
+
+1. 角色会话有开场白 → `messages` 非空 → 旧判定永远不算首轮，标题一直停在角色名；
+2. 生成失败后残留 `pendingAutoTitleFallbacks`，下一轮又被消费去改写标题；
+3. 角色改名后已加载/未加载会话的名称、头像、卡片快照不同步。
+
+本次按上游口径重写：
+
+- `AgentAppState`：新增 `autoTitleAttemptedIds`（首轮只尝试一次）；`isInitialTurn`
+  改为「角色会话按是否存在用户消息判定首轮」；新增 `canAutoTitleInitialTurn`；
+  `maybeGenerateConversationTitle` 改为 `internal` 并消费 `pendingAutoTitleFallbacks`；
+  非首轮发送时清掉残留标记；`currentConversationTitle` 对角色会话不再因消息为空返回 null；
+- `observeCharacterUpdates()` + `syncCharacterProfile()`：订阅
+  `CharacterRepository.characterUpdates()`，改名/换头像后同步已加载会话的 `roleplay`
+  绑定、未加载会话的 `conversationCharacterName/AvatarPath`、以及「未改名的默认标题」；
+  未加载会话走 `AgentConversationStore.syncCharacterBindings()` 直接改库；
+- `AgentConversationStore`：`loadCharacterSummary` 从 `Pair<String?, String?>` 改为
+  `CharacterSummary(id, name, avatarPath)`，侧栏快照带上 `conversationCharacterId`；
+  新增 `syncCharacterBindings()`（事务内 `updateRoleplayJson`）；
+- `ConversationDao`：新增 `updateRoleplayJsonRow` / `updateRoleplayJson`（走分块 `storeText`）；
+- `CharacterRepository`：新增 `characterUpdates()`（`MutableSharedFlow`，`DROP_OLDEST`），
+  `save()` 成功后 `tryEmit`；
+- `AgentChatUiState`：新增 `conversationCharacterId`；
+- `AgentModelPicker`：角色会话顶栏标题改为「会话标题，空则回落角色名」；
+- 侧栏搜索：`summary.characterName` 也参与匹配；
+- `ensureConversationLoaded`：读到旧角色快照时等持久化任务结束再重读一次。
+
+### 二、Miuix 0.9.5-rc01（b16f31b6）
+
+fork 当时是 `0.9.5-beta03`（比上游动手时的 beta04 还低两档），本次直接升到 rc01：
+
+- `GlassBottomSheet` 内容 lambda 新增 `PaddingValues` 参数、新增 `progressiveBlur` 开关。
+  10 处调用点逐个适配：纯滚动抽屉（来源面板、subagent 详情、subagent 档案详情）
+  接 `LocalAppearanceSettings.current.progressiveBlurEnabled` 并消费 `innerPadding`；
+  顶部带固定搜索/筛选栏的抽屉（模型选择、预设选择、远程导入、设置页模型弹层）
+  `progressiveBlur = false` 且忽略内边距，避免误触发顶部虚化带；
+- `GlassBackdrop.glassOverlayFieldBackgroundColor()` 改为直接复用
+  `GlassTextFieldDefaults.textFieldColors().backgroundColor`，删掉手算 `luminance` 的深浅色分支；
+- `MiuixTopBarBackdrop` 渐进模糊顶部渐变遮罩对齐 `GlassTopAppBar`：混合色 alpha 0.3→0.2，
+  叠加 6 段 scrim（0.50→透明）与 `GlassTopAppBar` 视觉一致。
+
+### 验证
+
+- 移植上游 `AgentAppStateConversationTitleTest`（471 行，6 个用例）：首轮生成一次、
+  改名不覆盖、失败后不重复触发、仅图片首轮可恢复生成、分页长对话不重生成、
+  角色改名同步已加载/未加载会话并持久化、空开场白也能出标题。
+- CI 同时跑 `:app:lintDebug :app:testDebugUnitTest`。
+
+---
+
 ## fork.21（2026-12-01）参考来源结构化：正文不再插角标
 
 ### 问题

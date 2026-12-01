@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentStepSnapshot
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
 import io.github.mangi.eta.ui.components.coui.CouiPanelDefaults
@@ -182,15 +184,17 @@ internal fun SubagentActivityRow(
             GlassBottomSheet(
                 show = showInspector,
                 backdrop = currentGlassOverlayBackdrop(),
+                progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
                 title = taskTitle,
                 onDismissRequest = { showInspector = false },
-            ) {
+            ) { innerPadding ->
                 SubagentInspectorContent(
                     messageId = message.id,
                     snapshot = snapshot,
                     running = running,
                     cancelled = cancelled,
                     failed = failed,
+                    contentPadding = innerPadding,
                 )
             }
         }
@@ -238,6 +242,7 @@ private fun SubagentInspectorContent(
     running: Boolean,
     cancelled: Boolean,
     failed: Boolean,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val density = LocalDensity.current
     val maxSheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.76f
@@ -254,12 +259,14 @@ private fun SubagentInspectorContent(
                     Modifier
                         .heightIn(max = maxSheetHeight)
                         .verticalScroll(rememberScrollState())
+                        .padding(contentPadding)
                         .padding(horizontal = CouiPanelDefaults.contentPadding)
                         .padding(top = 8.dp, bottom = 24.dp)
                 } else {
                     Modifier
                         .heightIn(max = maxSheetHeight)
                         .verticalScroll(rememberScrollState())
+                        .padding(contentPadding)
                         .navigationBarsPadding()
                         .padding(bottom = 24.dp)
                 },

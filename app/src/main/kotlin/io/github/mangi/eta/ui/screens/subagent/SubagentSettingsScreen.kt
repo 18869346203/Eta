@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.MiuixDialogActions
@@ -543,10 +545,11 @@ internal fun SubagentSettingsScreen(
                     GlassBottomSheet(
                         show = showModelSheet,
                         backdrop = overlayBackdrop,
+                        progressiveBlur = false,
                         title = stringResource(R.string.subagent_settings_model),
                         onDismissRequest = { showModelSheet = false },
                         insideMargin = DpSize(0.dp, 0.dp),
-                    ) {
+                    ) { _ ->
                         OptionalModelPickerContent(
                             pickerState = pickerState,
                             selectedSecondaryModelId = resolvedSecondary?.model?.id,
@@ -560,13 +563,15 @@ internal fun SubagentSettingsScreen(
                     GlassBottomSheet(
                         show = inspectedProfile != null,
                         backdrop = overlayBackdrop,
+                        progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
                         title = currentProfile?.name.orEmpty(),
                         onDismissRequest = { inspectedProfile = null },
                         onDismissFinished = { if (inspectedProfile == null) retainedProfile = null },
-                    ) {
+                    ) { innerPadding ->
                         if (currentProfile != null) {
                             SubagentProfileDetailContent(
                                 profile = currentProfile,
+                                contentPadding = innerPadding,
                                 onEdit = if (!currentProfile.builtin) {
                                     { onStartEditProfile(currentProfile) }
                                 } else {
@@ -773,6 +778,7 @@ internal fun SubagentSettingsScreen(
 @Composable
 private fun SubagentProfileDetailContent(
     profile: SubagentProfile,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -784,11 +790,13 @@ private fun SubagentProfileDetailContent(
                 if (uiStyle == AppearanceUiStyle.COUI) {
                     Modifier
                         .verticalScroll(rememberScrollState())
+                        .padding(contentPadding)
                         .padding(horizontal = CouiPanelDefaults.contentPadding)
                         .padding(top = 8.dp, bottom = 24.dp)
                 } else {
                     Modifier
                         .verticalScroll(rememberScrollState())
+                        .padding(contentPadding)
                         .navigationBarsPadding()
                         .padding(bottom = 24.dp)
                 },

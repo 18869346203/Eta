@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
 import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
@@ -126,16 +128,20 @@ internal fun MessageSourcesPill(
         AppearanceUiStyle.MIUIX -> GlassBottomSheet(
             show = showSheet,
             backdrop = currentGlassOverlayBackdrop(),
+            progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
             title = title,
             onDismissRequest = { showSheet = false },
-        ) {
-            MessageSourcesSheetContent(sources = sources)
+        ) { innerPadding ->
+            MessageSourcesSheetContent(sources = sources, contentPadding = innerPadding)
         }
     }
 }
 
 @Composable
-private fun MessageSourcesSheetContent(sources: List<MessageSourceUi>) {
+private fun MessageSourcesSheetContent(
+    sources: List<MessageSourceUi>,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
     val context = LocalContext.current
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val primary = if (isCoui) CouiPageDefaults.themeColors().title else MiuixTheme.colorScheme.onSurface
@@ -155,6 +161,7 @@ private fun MessageSourcesSheetContent(sources: List<MessageSourceUi>) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
+            .padding(contentPadding)
             .padding(bottom = 12.dp),
     ) {
         sources.forEachIndexed { index, source ->

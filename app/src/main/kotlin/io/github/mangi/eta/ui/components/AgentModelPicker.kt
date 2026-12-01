@@ -226,8 +226,9 @@ internal fun AgentTopBarChatHeader(
                             .semantics { contentDescription = switchModelDescription }
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                     ) {
+                        val headerTitle = conversationTitle?.takeIf(String::isNotBlank) ?: character.characterName
                         Text(
-                            text = character.characterName,
+                            text = headerTitle,
                             style = MiuixTheme.textStyles.body1.copy(
                                 fontSize = 15.5.sp,
                                 lineHeight = 19.sp,
@@ -469,10 +470,11 @@ internal fun AgentTopBarChatHeader(
                 GlassBottomSheet(
                     show = showSheet,
                     backdrop = overlayBackdrop,
+                    progressiveBlur = false,
                     title = stringResource(R.string.model_picker_title),
                     onDismissRequest = { showSheet = false },
                     insideMargin = DpSize(0.dp, 0.dp),
-                ) {
+                ) { _ ->
                     key(sheetSession) {
                         ModelSheetContent(
                             state = state,

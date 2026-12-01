@@ -310,9 +310,10 @@ internal fun ScheduledTasksScreen(
             GlassBottomSheet(
                 show = showPresetPicker,
                 backdrop = currentGlassOverlayBackdrop(),
+                progressiveBlur = false,
                 title = pickerTitle,
                 onDismissRequest = { showPresetPicker = false },
-            ) {
+            ) { _ ->
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ScheduledTaskPresets.all.forEach { preset ->
                         ArrowPreference(
