@@ -1796,11 +1796,16 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
 
     if (categories.isNotEmpty()) {
         val byCategory = categorized.groupBy { it.categoryId }
+        // 分类里挂着会话、但这些会话全被置顶时，分类本身仍要占位：
+        // 否则「置顶」一多，整个「按名称分组」容器会凭空消失。
+        val occupiedCategoryIds = filter { conversation ->
+            conversation.categoryId?.let { it in knownIds } == true
+        }.mapNotNullTo(mutableSetOf()) { it.categoryId }
         val categoryChildren = categories
             .sortedWith(compareBy({ it.sortOrder }, { it.name }))
             .mapNotNull { category ->
                 val items = byCategory[category.id].orEmpty()
-                if (items.isEmpty() && !includeEmptyCategories) {
+                if (items.isEmpty() && category.id !in occupiedCategoryIds && !includeEmptyCategories) {
                     null
                 } else {
                     ConversationDrawerGroup(
