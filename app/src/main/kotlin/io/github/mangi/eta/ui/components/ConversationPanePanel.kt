@@ -1779,7 +1779,6 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
 ): List<ConversationDrawerGroup> {
     val knownIds = categories.mapTo(mutableSetOf()) { it.id }
     val pinned = filter { it.isPinned }
-    val rest = filterNot { it.isPinned }
     val groups = mutableListOf<ConversationDrawerGroup>()
 
     // 顶层只保留两块：置顶 + 「按分类」+「按时间」。
@@ -1791,8 +1790,10 @@ private fun List<ConversationSummaryUi>.groupForDrawer(
         groups += ConversationDrawerGroup(ConversationDrawerSection.Pinned, pinned)
     }
 
-    val categorized = rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } == true }
-    val uncategorized = rest.filter { conversation -> conversation.categoryId?.let { it in knownIds } != true }
+    // 置顶只影响「置顶」区的展示，不把会话从分类 / 时间分组里抽走：
+    // 同一个会话在置顶区和它的分组里各出现一次，置顶不会让分组内容变少。
+    val categorized = filter { conversation -> conversation.categoryId?.let { it in knownIds } == true }
+    val uncategorized = filter { conversation -> conversation.categoryId?.let { it in knownIds } != true }
 
     if (categories.isNotEmpty()) {
         val byCategory = categorized.groupBy { it.categoryId }
@@ -1933,7 +1934,7 @@ private fun LazyListScope.appendGroupRows(
 
     items(
         items = group.items,
-        key = { it.id },
+        key = { sectionKey + ":" + it.id },
     ) { conversation ->
         ConversationHistoryRow(
             conversation = conversation,
@@ -2037,7 +2038,7 @@ private fun appendTimeSections(
     groups: MutableList<ConversationDrawerGroup>,
 ) {
     for (conversation in conversations) {
-        val section = conversation.drawerSection()
+        val section = conversation.drawerSection(ignorePinned = true)
         val last = groups.lastOrNull()
         if (last?.section == section) {
             groups[groups.lastIndex] = last.copy(items = last.items + conversation)
@@ -2047,8 +2048,8 @@ private fun appendTimeSections(
     }
 }
 
-private fun ConversationSummaryUi.drawerSection(): ConversationDrawerSection = when {
-    isPinned -> ConversationDrawerSection.Pinned
+private fun ConversationSummaryUi.drawerSection(ignorePinned: Boolean = false): ConversationDrawerSection = when {
+    !ignorePinned && isPinned -> ConversationDrawerSection.Pinned
     isActiveRun || isUpdatedToday(updatedAtMillis) -> ConversationDrawerSection.Today
     else -> ConversationDrawerSection.Dated(timeLabel)
 }
