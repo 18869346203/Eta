@@ -178,7 +178,7 @@ class AgentAppStateConversationLoadingTest {
 
         runBlocking {
             EtaDatabase.get(context).conversationDao().insertMessages(listOf(
-                ConversationMessageEntity(longMessage.id, "first", 100, "user", longMessage.content),
+                ConversationMessageEntity(longMessage.id, "first", 100, type = "user", content = longMessage.content),
             ))
         }
         state.loadEarlierMessages()

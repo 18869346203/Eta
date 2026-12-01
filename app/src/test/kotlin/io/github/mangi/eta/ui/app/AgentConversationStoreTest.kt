@@ -354,7 +354,7 @@ class AgentConversationStoreTest {
             ConversationEntity("dormant", "未打开", false, revisionsJson = "invalid deferred revisions",
                 createdAt = 1L, updatedAt = 1L),
         ))
-        dao.insertMessages(listOf(ConversationMessageEntity("dormant-last", "dormant", 0, "assistant", "内容".repeat(20_000))))
+        dao.insertMessages(listOf(ConversationMessageEntity("dormant-last", "dormant", 0, type = "assistant", content = "内容".repeat(20_000))))
         dao.insertState(ConversationStateEntity(selectedConversationId = "active"))
 
         val dormant = AgentConversationStore.load(context).conversationsById.getValue("dormant")
@@ -395,8 +395,8 @@ class AgentConversationStoreTest {
             ConversationEntity("other", "另一条", false, createdAt = 1L, updatedAt = 2L),
         ))
         dao.insertMessages(listOf(
-            ConversationMessageEntity("literal-message", "literal", 0, "assistant", "x".repeat(16_381) + "跨越边界 100%_done"),
-            ConversationMessageEntity("other-message", "other", 0, "assistant", "100xxfinished"),
+            ConversationMessageEntity("literal-message", "literal", 0, type = "assistant", content = "x".repeat(16_381) + "跨越边界 100%_done"),
+            ConversationMessageEntity("other-message", "other", 0, type = "assistant", content = "100xxfinished"),
         ))
 
         assertEquals(setOf("literal"), AgentConversationStore.searchConversationIds(context, "跨越边界"))
@@ -416,9 +416,9 @@ class AgentConversationStoreTest {
         ))
         val query = "开始" + "a".repeat(60_000) + "结束"
         dao.insertMessages(listOf(
-            ConversationMessageEntity("unicode-message", "unicode", 0, "assistant", "äpfel"),
-            ConversationMessageEntity("large-message", "large", 0, "assistant", "前缀$query 后缀"),
-            ConversationMessageEntity("folded-message", "folded", 0, "assistant", "İKſ"),
+            ConversationMessageEntity("unicode-message", "unicode", 0, type = "assistant", content = "äpfel"),
+            ConversationMessageEntity("large-message", "large", 0, type = "assistant", content = "前缀$query 后缀"),
+            ConversationMessageEntity("folded-message", "folded", 0, type = "assistant", content = "İKſ"),
         ))
 
         assertEquals(setOf("unicode"), AgentConversationStore.searchConversationIds(context, "ÄPFEL"))
@@ -431,8 +431,8 @@ class AgentConversationStoreTest {
         val dao = EtaDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(ConversationEntity("notice", "标题", false, createdAt = 1L, updatedAt = 1L)))
         dao.insertMessages(listOf(
-            ConversationMessageEntity("old-notice", "notice", 0, "system_notice", SystemNoticeCode.Interrupted.wireValue),
-            ConversationMessageEntity("new-message", "notice", 1, "assistant", "新的回答"),
+            ConversationMessageEntity("old-notice", "notice", 0, type = "system_notice", content = SystemNoticeCode.Interrupted.wireValue),
+            ConversationMessageEntity("new-message", "notice", 1, type = "assistant", content = "新的回答"),
         ))
 
         assertEquals(setOf("notice"), AgentConversationStore.searchConversationIds(context, "已中断", listOf(SystemNoticeCode.Interrupted)))

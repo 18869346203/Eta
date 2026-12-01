@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.model
 
-import io.github.mangi.eta.agent.model.provider.openai.ResponsesEphemeralState
+import io.github.mangi.eta.agent.model.ResponsesEphemeralState
 import io.github.mangi.eta.agent.runtime.AgentLegacyConversationProjection
 import org.json.JSONArray
 import org.json.JSONObject

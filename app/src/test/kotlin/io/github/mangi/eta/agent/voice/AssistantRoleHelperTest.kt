@@ -84,7 +84,7 @@ class AssistantRoleHelperTest {
         Settings.Secure.putString(
             activity.contentResolver,
             ModuleConfig.SECURE_ASSISTANT,
-            ModuleConfig.GOOGLE_ASSISTANT_COMPONENT,
+            "com.google.android.googlequicksearchbox/com.google.android.apps.search.assistant.surfaces.voice.controller.glance.GlanceControllerActivity",
         )
         val geminiStatus = AssistantRoleHelper.queryStatus(activity, gateway)
         assertFalse(geminiStatus.isDefaultAssistant)

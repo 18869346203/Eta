@@ -54,7 +54,7 @@ class EtaBackupStreamingTest {
         dao.insertConversations(listOf(conversation("large")))
         val text = "首行😀\n\"\\\t" + "x".repeat(512 * 1024)
         repeat(132) { index ->
-            dao.insertMessages(listOf(ConversationMessageEntity("message-$index", "large", index, "thinking", text)))
+            dao.insertMessages(listOf(ConversationMessageEntity("message-$index", "large", index, type = "thinking", content = text)))
         }
         val file = File(context.cacheDir, "large-backup-test.json")
         try {
@@ -98,7 +98,7 @@ class EtaBackupStreamingTest {
         val text = "😀\n\"\\" + "x".repeat(17 * 1024 * 1024)
         val history = "[{\"role\":\"assistant\",\"content\":${Json.encodeToString(text)}}]"
         dao.insertConversations(listOf(conversation("large-field")))
-        dao.insertMessages(listOf(ConversationMessageEntity("large-message", "large-field", 0, "thinking", text)))
+        dao.insertMessages(listOf(ConversationMessageEntity("large-message", "large-field", 0, type = "thinking", content = text)))
         dao.insertContextCheckpoints(listOf(ConversationContextCheckpointEntity("large-field", history, history)))
         val file = File(context.cacheDir, "large-field-backup-test.json")
         try {
@@ -125,8 +125,8 @@ class EtaBackupStreamingTest {
         val document = EtaBackupDocument(exportedAt = 0, memoryMd = "新记忆",
             conversations = listOf(conversation("new")),
             messages = listOf(
-                ConversationMessageEntity("valid", "new", 0, "user", "有效"),
-                ConversationMessageEntity("orphan", "missing", 1, "user", "无所属会话"),
+                ConversationMessageEntity("valid", "new", 0, type = "user", content = "有效"),
+                ConversationMessageEntity("orphan", "missing", 1, type = "user", content = "无所属会话"),
             ),
         )
         val encoded = Json.encodeToString(document)
@@ -169,7 +169,7 @@ class EtaBackupStreamingTest {
     fun aLateExportReadFailureLeavesTheDestinationUntouchedAndRemovesStaging() = runBlocking {
         val dao = EtaDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(conversation("broken")))
-        dao.insertMessages(listOf(ConversationMessageEntity("broken-message", "broken", 0, "user", "x".repeat(40_000))))
+        dao.insertMessages(listOf(ConversationMessageEntity("broken-message", "broken", 0, type = "user", content = "x".repeat(40_000))))
         EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
             "DELETE FROM agent_text_chunks WHERE owner_table = 'conversation_messages' AND chunk_index = 0",
         )

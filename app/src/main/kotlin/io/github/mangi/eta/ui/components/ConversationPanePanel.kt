@@ -1266,19 +1266,20 @@ private fun ConversationSectionHeader(
         if (isCoui) {
             CouiText(
                 text = label + countText,
-                kind = CouiTextKind.GroupTitle,
                 color = titleColor,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = if (collapsible) 2.dp else 0.dp)
                     .semantics { heading() },
                 textAlign = TextAlign.Start,
+                // 与控制台入口（CouiArrowPreference 标题）同源，字号保持一致。
+                style = couiTextStyle(CouiTextKind.ItemTitle),
             )
         } else {
             Text(
                 text = label + countText,
-                style = MiuixTheme.textStyles.footnote1,
-                fontWeight = FontWeight.Medium,
+                // 与控制台入口 MiuixWorkbenchRow 标题完全同款。
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
                 color = titleColor,
                 modifier = Modifier
                     .weight(1f)

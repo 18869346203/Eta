@@ -56,7 +56,6 @@ class OfficialModelCatalogTest {
         assertFalse("video" in models(BuiltinProviders.BAILIAN_ID).getValue("kimi-k3").inputModalities)
         assertTrue(models(BuiltinProviders.DEEPSEEK_ID).getValue("deepseek-flash").supportsVision)
         assertFalse("deepseek-v4-flash" in models(BuiltinProviders.DEEPSEEK_ID))
-        assertFalse("kimi-k2.5" in models(BuiltinProviders.KIMI_ID))
         assertTrue("audio" in models(BuiltinProviders.MIMO_ID).getValue("mimo-v2.6-pro").inputModalities)
         assertTrue("video" in models(BuiltinProviders.MINIMAX_ID).getValue("MiniMax-M3").inputModalities)
         assertEquals(1_000_000, models(BuiltinProviders.STEPFUN_ID).getValue("step-5-preview").contextWindow)

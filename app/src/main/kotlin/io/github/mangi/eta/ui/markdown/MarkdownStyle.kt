@@ -109,7 +109,7 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
             ink.copy(alpha = if (isDark) 0.44f else 0.40f)
         }
         val body = (if (answer) textStyles.body1 else textStyles.body2).copy(
-            fontSize = if (answer) 16.sp else 13.5.sp,
+            fontSize = if (answer) 15.sp else 13.5.sp,
             lineHeight = if (answer) ANSWER_LINE_HEIGHT_SP.sp else THINKING_LINE_HEIGHT_SP.sp,
             letterSpacing = if (answer) 0.1.sp else 0.sp,
             color = textColor,
@@ -119,28 +119,28 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
         val headings = if (answer) {
             listOf(
                 body.copy(
-                    fontSize = 20.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 19.sp,
+                    lineHeight = 26.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
                     color = strongColor,
                 ),
                 body.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 26.sp,
+                    fontSize = 17.5.sp,
+                    lineHeight = 25.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.1).sp,
                     color = strongColor,
                 ),
                 body.copy(
-                    fontSize = 16.5.sp,
-                    lineHeight = 24.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 23.sp,
                     fontWeight = FontWeight.Bold,
                     color = strongColor,
                 ),
                 body.copy(
-                    fontSize = 16.sp,
-                    lineHeight = 24.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = strongColor,
                 ),
@@ -254,6 +254,6 @@ internal fun MarkdownBlock.isStructuredContainer(): Boolean = when (this) {
     else -> false
 }
 
-internal const val ANSWER_LINE_HEIGHT_SP = 25
+internal const val ANSWER_LINE_HEIGHT_SP = 24
 internal const val THINKING_LINE_HEIGHT_SP = 21
 private const val THINKING_GAP_SCALE = 0.75f

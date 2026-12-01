@@ -1261,7 +1261,8 @@ private fun AgentMessageBlock(
                     Text(
                         text = message.content,
                         style = MiuixTheme.textStyles.body1.copy(
-                            lineHeight = 25.sp,
+                            fontSize = 15.sp,
+                            lineHeight = 24.sp,
                             lineHeightStyle = EditorialLineHeightStyle,
                         ),
                         color = MiuixTheme.colorScheme.onSurface,

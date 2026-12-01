@@ -89,12 +89,14 @@ internal fun CouiText(
     textAlign: TextAlign = TextAlign.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    /** 覆盖 kind 推导出的样式；只用于需要单独放大/加粗的少数标题。 */
+    style: TextStyle? = null,
 ) {
     Text(
         text = text,
         modifier = modifier,
         color = color,
-        style = couiTextStyle(kind),
+        style = style ?: couiTextStyle(kind),
         textAlign = textAlign,
         maxLines = maxLines,
         overflow = overflow,

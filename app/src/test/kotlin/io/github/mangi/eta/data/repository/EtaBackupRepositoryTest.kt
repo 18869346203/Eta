@@ -279,7 +279,7 @@ class EtaBackupRepositoryTest {
                 revisionsJson = revisions, createdAt = 1, updatedAt = 1),
         ))
         EtaDatabase.get(context).conversationDao().insertMessages(listOf(
-            ConversationMessageEntity("role-message", "role-session", 0, "assistant", "版本".repeat(40_000)),
+            ConversationMessageEntity("role-message", "role-session", 0, type = "assistant", content = "版本".repeat(40_000)),
         ))
         val output = ByteArrayOutputStream()
         assertEquals(1, EtaBackupRepository.export(context, output).characterCount)
@@ -407,7 +407,7 @@ class EtaBackupRepositoryTest {
         invalidStates.forEach { revisions ->
             val document = EtaBackupDocument(exportedAt = 0,
                 conversations = listOf(ConversationEntity("new", "导入会话", false, revisionsJson = revisions, createdAt = 1, updatedAt = 1)),
-                messages = listOf(ConversationMessageEntity("reply", "new", 0, "assistant", "原版")),
+                messages = listOf(ConversationMessageEntity("reply", "new", 0, type = "assistant", content = "原版")),
             )
             var failed = false
             try {

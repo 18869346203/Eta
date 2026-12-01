@@ -278,7 +278,7 @@ class UiStyleThemeAndScreensTest {
                             )
                             4 -> AgentToolsScreen(state = toolsState, onAction = {})
                             5 -> WebToolsSettingsScreen(onBack = { backPressedCount++ })
-                            6 -> AgentSkillsScreen(state = skillsState, onAction = {})
+                            6 -> AgentSkillsScreen(state = skillsState, onAction = {}, onOpenMarket = {})
                             7 -> SubagentSettingsScreen(onBack = { backPressedCount++ })
                             8 -> McpServersScreen(onNavigate = {}, onBack = { backPressedCount++ })
                             9 -> PermissionHealthScreen(state = permissionsState, onAction = {})

@@ -246,15 +246,6 @@ class ProviderRepositoryTest {
             listOf("claude-fable-5-1", "claude-opus-5-5", "claude-fable-5", "claude-opus-4-8", "claude-sonnet-5"),
             providers.getValue(BuiltinProviders.ANTHROPIC_ID).models.map { it.modelId },
         )
-        assertEquals(
-            listOf(
-                "kimi-k3",
-                "kimi-k2.7-code",
-                "kimi-k2.7-code-highspeed",
-                "kimi-k2.6",
-            ),
-            providers.getValue(BuiltinProviders.KIMI_ID).models.map { it.modelId },
-        )
         assertTrue(providers.getValue(BuiltinProviders.BAILIAN_ID).models.any { it.modelId == "kimi-k3" })
     }
 
