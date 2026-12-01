@@ -130,7 +130,7 @@ internal object ConversationPanelMetrics {
     val WorkbenchRowHorizontalPadding = 16.dp
     val WorkbenchIconGap = 12.dp
 
-    val GroupCardCornerRadius = 10.dp
+    val GroupCardCornerRadius = 18.dp
     val GroupCardGap = 10.dp
     val GroupCardNestedIndent = 10.dp
     val GroupCardInnerTopPadding = 10.dp
