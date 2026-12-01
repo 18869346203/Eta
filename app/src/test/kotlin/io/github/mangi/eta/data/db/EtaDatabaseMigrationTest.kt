@@ -21,6 +21,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class EtaDatabaseMigrationTest {
+    /**
+     * `DB_VERSION` 常量必须与 `@Database(version = ...)` 一致。
+     *
+     * fork.22 漏改常量导致每次启动误判「需要迁移」；fork.23 改成反射读注解又直接闪退
+     * （Room 的 `@Database` 是 BINARY retention，运行时读不到）。这里用编译期生成的
+     * `EtaDatabase_Impl.getVersion()` 做真值来源，常量再写错就会在 CI 阶段红。
+     */
+    @Test
+    fun schemaVersionConstantMatchesRoomAnnotation() {
+        val impl = Class.forName("io.github.mangi.eta.data.db.EtaDatabase_Impl")
+        val version = impl.getDeclaredConstructor().newInstance()
+            .let { instance -> impl.getMethod("getVersion").invoke(instance) as Int }
+        assertEquals(EtaDatabase.DB_VERSION, version)
+    }
+
     @Test
     fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
         val context = RuntimeEnvironment.getApplication() as Context

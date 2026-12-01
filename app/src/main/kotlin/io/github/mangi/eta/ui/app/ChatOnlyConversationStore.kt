@@ -6,8 +6,9 @@ import android.content.SharedPreferences
 /**
  * 纯聊天会话标记的持久化。
  *
- * 为什么不用数据库字段：项目用的是 `fallbackToDestructiveMigration(dropAllTables = true)`，
- * 为一个布尔标记加一版迁移，写错就是清库（fork.97 已经踩过一次）。
+ * 为什么不用数据库字段：历史上配过 `fallbackToDestructiveMigration(dropAllTables = true)`，
+ * 为一个布尔标记加一版迁移，写错就是清库（fork.97 已经踩过一次；该配置已在 fork.24 移除，
+ * 但这里仍保持「非关键标记不进库」的取向，减少迁移面积）。
  * 这个标记丢了最坏只是该会话退回带工具，内容一条不丢，不值得冒清库风险。
  *
  * 存成会话 ID 集合；读取时用会话列表做一次交集，顺手清掉已被删除的残留。

@@ -47,7 +47,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
 
         fun get(context: Context): EtaDatabase =
             instance ?: synchronized(this) {
-                if (instance == null) snapshotBeforeOpen(context.applicationContext)
+                if (instance == null) {
+                    verifySchemaVersion()
+                    guardAgainstDowngrade(context.applicationContext)
+                    snapshotBeforeOpen(context.applicationContext)
+                }
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     EtaDatabase::class.java,
@@ -85,32 +89,90 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
                         override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
                     })
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    // 不用 fallbackToDestructiveMigration：缺迁移时 Room 会静默 dropAllTables，
+                    // 用户只会看到「数据没了」而没有任何提示（fork.21 降级那次就是这样）。
+                    // 现在缺迁移会直接抛 IllegalStateException，配合上面的降级保护，
+                    // 宁可起不来也不清库。
                     .build()
                     .also { instance = it }
             }
 
         /**
-         * 当前 schema 版本。
+         * 当前 schema 版本，**必须与上方 `@Database(version = ...)` 一致**。
          *
-         * **不要再手写常量**：fork.22 就因为这里漏改（`version` 升到 32 但常量还是 31），
-         * 每次启动都误判「需要迁移」，白复制一份 240MB 的库到 `files/db-snapshot`，
-         * 按 `SNAPSHOT_KEEP` 滚动后多占约 700MB。直接读 Room 注解上的版本，
-         * 两者物理上不可能再不一致。
+         * 不能用 `EtaDatabase::class.java.getAnnotation(Database::class.java)` 反射读：
+         * Room 的 `@Database` 是 `AnnotationRetention.BINARY`，只写进 class 文件、
+         * 不进运行时注解表，`getAnnotation` 在 Android 上恒为 null。
+         * fork.23 就是这么崩的（`error("EtaDatabase 缺少 @Database 注解")` →
+         * `ExceptionInInitializerError` → `NoClassDefFoundError`，启动即闪退）。
+         *
+         * 一致性由 [verifySchemaVersion] 在运行时兜底校验。
          */
-        private val DB_VERSION: Int = EtaDatabase::class.java
-            .getAnnotation(androidx.room.Database::class.java)
-            ?.version
-            ?: error("EtaDatabase 缺少 @Database 注解")
+        internal const val DB_VERSION: Int = 32
+
+        /**
+         * 校验常量与 Room 实际生成的实现类版本一致。
+         *
+         * Room 编译期为每个 `@Database` 生成 `<Name>_Impl`，它的 `version` 属性来自注解，
+         * 是最可靠的真值来源。反射失败（混淆、类未生成）时只告警不阻断。
+         */
+        private fun verifySchemaVersion() {
+            runCatching {
+                val impl = Class.forName("${EtaDatabase::class.java.name}_Impl")
+                val version = impl.getDeclaredConstructor().newInstance()
+                    .let { instance -> impl.getMethod("getVersion").invoke(instance) as Int }
+                if (version != DB_VERSION) {
+                    io.github.mangi.eta.core.AndroidAgentLogger.error(
+                        "Database version mismatch: const=" + DB_VERSION + " room=" + version
+                    )
+                }
+            }.onFailure {
+                io.github.mangi.eta.core.AndroidAgentLogger.warn(
+                    "Database version verify skipped: type=" + it.javaClass.simpleName
+                )
+            }
+        }
 
         /** 迁移前快照保留份数。 */
         private const val SNAPSHOT_KEEP = 3
 
         /**
+         * 降级保护：磁盘上的库版本**高于**当前 schema 时直接拒绝启动。
+         *
+         * 场景：先装高版本（库升到 vN），再装回低版本（schema 是 vN-1）。
+         * Room 不支持向下迁移，而本库又配了 `fallbackToDestructiveMigration`，
+         * 结果就是静默清空所有表——fork.23 → fork.21 这次的数据丢失就是这么来的。
+         * 这里在交给 Room 之前拦下，宁可起不来也不清库。
+         */
+        private fun guardAgainstDowngrade(context: Context) {
+            runCatching {
+                val dbFile = context.getDatabasePath("eta.db")
+                if (!dbFile.exists() || dbFile.length() == 0L) return
+                val onDisk = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    dbFile.path,
+                    null,
+                    android.database.sqlite.SQLiteDatabase.OPEN_READWRITE,
+                ).use { database -> database.version }
+                if (onDisk > DB_VERSION) {
+                    throw IllegalStateException(
+                        "数据库版本 v" + onDisk + " 高于当前应用支持的 v" + DB_VERSION +
+                            "，请升级到更高版本的应用；为保护数据本次不做任何迁移。",
+                    )
+                }
+            }.onFailure { error ->
+                if (error is IllegalStateException) throw error
+                io.github.mangi.eta.core.AndroidAgentLogger.warn(
+                    "Database downgrade guard skipped: type=" + error.javaClass.simpleName
+                )
+            }
+        }
+
+        /**
          * 打开前兜底：库版本与当前 schema 不一致时，先把原库复制一份再交给 Room。
          *
-         * 本库用的是 `fallbackToDestructiveMigration(dropAllTables = true)`，版本对不上又没有
-         * 可用迁移时会直接清空所有表且没有任何提示。先留一份原始库，出事后能把文件换回去。
+         * 曾经用 `fallbackToDestructiveMigration(dropAllTables = true)`：版本对不上又没有
+         * 可用迁移时会直接清空所有表且没有任何提示（fork.21 降级那次就是这么丢的数据）。
+         * 该配置已移除，但快照仍然保留——迁移脚本本身写错时还能把文件换回去。
          * 只在真要迁移时拷贝；复制前先 checkpoint WAL，否则还留在 wal 里的数据不会进快照。
          */
         private fun snapshotBeforeOpen(context: Context) {
@@ -126,7 +188,10 @@ internal abstract class EtaDatabase : RoomDatabase() {
                     runCatching { database.execSQL("PRAGMA wal_checkpoint(TRUNCATE)") }
                     current
                 }
-                if (version == DB_VERSION) return
+                // 只在真正向上迁移时留快照。同版本不复制（fork.22 就是常量漏改导致
+                // 每次启动都误判、反复复制同一版本的库，把 3 个槽位刷满挤掉旧快照）；
+                // 库版本更高由 guardAgainstDowngrade 拦截，这里也不会走到。
+                if (version >= DB_VERSION) return
                 val dir = java.io.File(context.filesDir, "db-snapshot").apply { mkdirs() }
                 val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
                     .format(java.util.Date())
@@ -385,7 +450,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
          *
          * 上游在 30 → 31 里做这件事，但 fork 的 30 → 31 被「补 Vertex 配置列 + 建定时任务表」
          * 占用了，所以这里单开一版。`runCatching` 是为了兼容那些被
-         * `fallbackToDestructiveMigration` 重建过、已经带该列的表。
+         * 旧的 `fallbackToDestructiveMigration` 重建过、已经带该列的表。
          */
         internal val MIGRATION_31_32 = Migration(31, 32) { database ->
             runCatching {
