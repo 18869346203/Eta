@@ -15,8 +15,8 @@ internal class AgentPrivateDatabaseTools(
     private val root: BoundedRootCommandExecutor,
 ) {
     fun execute(name: String, args: JSONObject): AgentModelClient.ToolResult? = when (name) {
-        "list_alarms" -> sensitive(readDatabase(CLOCK_DATABASE, "CLOCK_DATA_UNAVAILABLE") { listAlarms(it, args) })
-        "list_active_timers" -> sensitive(readDatabase(CLOCK_DATABASE, "CLOCK_DATA_UNAVAILABLE") { listTimers(it, args) })
+        "list_alarms" -> sensitive(readClockDatabase("CLOCK_DATA_UNAVAILABLE") { listAlarms(it, args) })
+        "list_active_timers" -> sensitive(readClockDatabase("CLOCK_DATA_UNAVAILABLE") { listTimers(it, args) })
         "search_clipboard_history" -> sensitive(readDatabase(CLIPBOARD_DATABASE, "CLIPBOARD_HISTORY_UNAVAILABLE") { searchClipboard(it, args) })
         "get_health_summary" -> sensitive(readDatabase(HEALTH_DATABASE, "HEALTH_DATA_UNAVAILABLE") { healthSummary(it, args) })
         else -> null
@@ -41,21 +41,34 @@ internal class AgentPrivateDatabaseTools(
     }
 
     private fun listTimers(database: SQLiteDatabase, args: JSONObject): String {
-        if (!database.hasColumns("timer_schedule", setOf("_id", "duration", "state"))) {
-            return error("CLOCK_SCHEMA_UNSUPPORTED", "当前时钟数据库结构暂不受支持")
-        }
         val limit = args.optInt("limit", 20).coerceIn(1, 50)
-        val items = database.rows(
-            table = "timer_schedule",
-            columns = listOf(
-                "_id", "description", "duration", "state", "first_start_time", "start_time",
-                "remain_time", "pause_remain_time", "alert_time",
-            ),
-            selection = "state<>0",
-            order = "alert_time ASC",
-            limit = limit,
-        )
-        return ok("list_active_timers", items, limit)
+        // ColorOS：timer_schedule 带运行状态，只取未停止的。
+        if (database.hasColumns("timer_schedule", setOf("_id", "duration", "state"))) {
+            val items = database.rows(
+                table = "timer_schedule",
+                columns = listOf(
+                    "_id", "description", "duration", "state", "first_start_time", "start_time",
+                    "remain_time", "pause_remain_time", "alert_time",
+                ),
+                selection = "state<>0",
+                order = "alert_time ASC",
+                limit = limit,
+            )
+            return ok("list_active_timers", items, limit)
+        }
+        // AOSP / HyperOS：timers 只有预设的时长，没有运行状态字段；
+        // 运行中的倒计时在 AlarmManager 里，由 stopwatchs / dumpsys 另行体现。
+        if (database.hasColumns("timers", setOf("_id", "duration"))) {
+            val items = database.rows(
+                table = "timers",
+                columns = listOf("_id", "duration", "label"),
+                selection = null,
+                order = "_id ASC",
+                limit = limit,
+            )
+            return ok("list_active_timers", items, limit, runningStateUnsupported = true)
+        }
+        return error("CLOCK_SCHEMA_UNSUPPORTED", "当前时钟数据库结构暂不受支持")
     }
 
     private fun searchClipboard(database: SQLiteDatabase, args: JSONObject): String {
@@ -128,12 +141,43 @@ internal class AgentPrivateDatabaseTools(
             .toString()
     }
 
+    /**
+     * 时钟数据库：不同厂商包名与路径都不同，且 KernelSU / Magisk 的 su 会话
+     * 跑在独立 mount namespace 里，`/data/data`、`/data/user_de` 是空 tmpfs。
+     * 因此逐个候选路径尝试，每个都先试原路径、失败再走 init 的根（/proc/1/root）。
+     */
+    private fun readClockDatabase(unavailableCode: String, block: (SQLiteDatabase) -> String): String =
+        synchronized(snapshotLock) {
+            val userId = context.dataDir.parentFile?.name?.toIntOrNull()
+                ?: return@synchronized error(unavailableCode, "无法确定当前 Android 用户")
+            var snapshot: File? = null
+            for (candidate in CLOCK_DATABASES) {
+                val path = candidate.replace("{user}", userId.toString())
+                snapshot = createSnapshot(path, CLOCK_MAX_BYTES)
+                if (snapshot == null) snapshot = createSnapshot("/proc/1/root" + path, CLOCK_MAX_BYTES)
+                if (snapshot != null) break
+            }
+            snapshot ?: return@synchronized error(unavailableCode, CLOCK_UNAVAILABLE_MESSAGE)
+            try {
+                runCatching {
+                    SQLiteDatabase.openDatabase(
+                        snapshot.absolutePath,
+                        null,
+                        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                    ).use(block)
+                }.getOrElse { error(unavailableCode, CLOCK_UNAVAILABLE_MESSAGE) }
+            } finally {
+                deleteSnapshot(snapshot)
+            }
+        }
+
     private fun readDatabase(source: DatabaseSource, unavailableCode: String, block: (SQLiteDatabase) -> String): String =
         synchronized(snapshotLock) {
             val userId = context.dataDir.parentFile?.name?.toIntOrNull()
                 ?: return@synchronized error(unavailableCode, "无法确定当前 Android 用户")
             val sourcePath = source.path.replace("{user}", userId.toString())
             val snapshot = createSnapshot(sourcePath, source.maxBytes)
+                ?: createSnapshot("/proc/1/root" + sourcePath, source.maxBytes)
                 ?: return@synchronized error(unavailableCode, source.unavailableMessage)
             try {
                 runCatching {
@@ -229,12 +273,18 @@ internal class AgentPrivateDatabaseTools(
         }
     }
 
-    private fun ok(tool: String, items: JSONArray, limit: Int): String = JSONObject()
+    private fun ok(
+        tool: String,
+        items: JSONArray,
+        limit: Int,
+        runningStateUnsupported: Boolean = false,
+    ): String = JSONObject()
         .put("ok", true)
         .put("tool", tool)
         .put("items", items)
         .put("count", items.length())
         .put("truncated", items.length() == limit)
+        .apply { if (runningStateUnsupported) put("running_state_unsupported", true) }
         .toString()
 
     private fun cleanupStaleSnapshots() {
@@ -257,10 +307,14 @@ internal class AgentPrivateDatabaseTools(
         const val SNAPSHOT_PREFIX = "eta-private-data-"
         const val MAX_FIELD_CHARS = 4_000
         const val DAY_MS = 24L * 60 * 60 * 1_000
-        val CLOCK_DATABASE = DatabaseSource(
+        const val CLOCK_MAX_BYTES = 32L * 1024 * 1024
+        const val CLOCK_UNAVAILABLE_MESSAGE = "时钟数据暂时不可访问（需要 Root，且系统时钟应用需已启动过）"
+        /** 按优先级排列：小米 / 澎湃、AOSP、ColorOS、ColorOS 国际版。 */
+        val CLOCK_DATABASES = listOf(
+            "/data/user_de/{user}/com.android.deskclock/databases/alarms.db",
+            "/data/data/{user}/com.android.deskclock/databases/alarms.db",
             "/data/user_de/{user}/com.coloros.alarmclock/databases/alarms.db",
-            32L * 1024 * 1024,
-            "ColorOS 时钟数据暂时不可访问",
+            "/data/data/{user}/com.oplus.alarmclock/databases/alarms.db",
         )
         val CLIPBOARD_DATABASE = DatabaseSource(
             "/data/user/{user}/com.sohu.inputmethod.sogouoem/databases/clipboard_db",
