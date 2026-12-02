@@ -1208,13 +1208,16 @@ private fun ConversationSectionHeader(
     insideCard: Boolean = false,
 ) {
     val label = group.localizedLabel()
+    // 卡片内渲染时上下留白必须相等，否则标题会贴在卡片上沿（截图里就是偏上）。
+    val cardInnerPadding = ConversationPanelMetrics.GroupCardInnerTopPadding
     val topPadding = when {
-        insideCard -> ConversationPanelMetrics.GroupCardInnerTopPadding
+        insideCard -> cardInnerPadding
         nested -> ConversationPanelMetrics.SectionBottomPadding
         isFirstSection && hasWorkbenchAbove -> ConversationPanelMetrics.FirstSectionTopPadding
         isFirstSection -> 8.dp
         else -> ConversationPanelMetrics.SectionTopPadding
     }
+    val bottomPadding = if (insideCard) cardInnerPadding else ConversationPanelMetrics.SectionBottomPadding
     val horizontalInset = if (insideCard) {
         ConversationPanelMetrics.RowHorizontalPadding + (if (nested) 6.dp else 0.dp)
     } else {
@@ -1233,7 +1236,7 @@ private fun ConversationSectionHeader(
                 start = horizontalInset,
                 top = topPadding,
                 end = horizontalInset,
-                bottom = ConversationPanelMetrics.SectionBottomPadding,
+                bottom = bottomPadding,
             )
             .then(
                 if (collapsible) {

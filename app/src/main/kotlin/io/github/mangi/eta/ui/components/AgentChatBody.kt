@@ -832,9 +832,17 @@ internal fun AgentConversationMessages(
     SideEffect { timelineCache.entries = timelineEntries }
 
     // 轮次横条点某一轮：先把目标从历史里按页加载出来，再滚过去。
+    //
+    // 这里必须用 rememberUpdatedState 读 timelineEntries / hasEarlierMessages：
+    // LaunchedEffect 的 key 只有 pendingJumpMessageId，加载出新的历史页后它不会重启，
+    // 直接捕获的参数值永远是点击那一刻的旧快照，indexOfTarget() 就永远找不到目标，
+    // 表现为「轮次多了点上面的轮次没反应」。
+    val latestTimelineEntries by rememberUpdatedState(timelineEntries)
+    val latestHasEarlier by rememberUpdatedState(hasEarlierMessages)
+    val latestMessageCount by rememberUpdatedState(visibleMessages.size)
     LaunchedEffect(pendingJumpMessageId) {
         val targetId = pendingJumpMessageId ?: return@LaunchedEffect
-        fun indexOfTarget(): Int = timelineEntries.indexOfFirst { entry ->
+        fun indexOfTarget(): Int = latestTimelineEntries.indexOfFirst { entry ->
             when (entry) {
                 is AgentTimelineEntry.Message -> entry.message.id == targetId
                 is AgentTimelineEntry.WorkProcess -> entry.messages.any { it.id == targetId }
@@ -843,12 +851,24 @@ internal fun AgentConversationMessages(
             }
         }
         var guard = 0
-        while (indexOfTarget() < 0 && hasEarlierMessages && guard++ < 80) {
+        var lastCount = latestMessageCount
+        while (indexOfTarget() < 0 && latestHasEarlier && guard++ < 120) {
             onLoadEarlierMessages()
-            delay(250)
+            // 等这一页真的落地：消息数变化或超时都继续，比固定 delay 稳。
+            var waited = 0
+            while (latestMessageCount == lastCount && waited < 600) {
+                delay(50)
+                waited += 50
+            }
+            lastCount = latestMessageCount
+            delay(80)
         }
         val target = indexOfTarget()
-        if (target >= 0) scrollState.animateScrollToItem(target)
+        if (target >= 0) {
+            // scrollToItem 是同步落位，animateScrollToItem 在目标距当前很远时
+            // 会被历史分页的布局抖动打断，长会话里表现为「点了没过去」。
+            scrollState.scrollToItem(target)
+        }
         onJumpHandled()
     }
     val activeWorkProcessKey = if (isStreaming) {

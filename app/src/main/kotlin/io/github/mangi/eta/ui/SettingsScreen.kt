@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.TextFields
@@ -237,13 +238,23 @@ internal fun SettingsScreen(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
+    autoBindCharacterOnNewChat: Boolean = true,
+    onAutoBindCharacterToggle: (Boolean) -> Unit = {},
 ) {
-    SettingsPageContent(context = context, onNavigate = onNavigate, onBack = onBack)
+    SettingsPageContent(
+        context = context,
+        onNavigate = onNavigate,
+        onBack = onBack,
+        autoBindCharacterOnNewChat = autoBindCharacterOnNewChat,
+        onAutoBindCharacterToggle = onAutoBindCharacterToggle,
+    )
 }
 
 @Composable
 private fun SettingsPageContent(
     context: Context,
+    autoBindCharacterOnNewChat: Boolean,
+    onAutoBindCharacterToggle: (Boolean) -> Unit,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -865,6 +876,20 @@ private fun SettingsPageContent(
                                 )
                             },
                             onClick = { onNavigate(AppRoute.Characters) },
+                        )
+                    }
+                    item {
+                        CouiSwitchPreference(
+                            title = "新建会话自动带角色",
+                            summary = "关掉后「新建会话」保持纯聊天，不再自动套上角色卡",
+                            checked = autoBindCharacterOnNewChat,
+                            onCheckedChange = onAutoBindCharacterToggle,
+                            icon = {
+                                CouiSettingsIcon(
+                                    Icons.Rounded.PersonAdd,
+                                    SettingsIconColors.Orange,
+                                )
+                            },
                         )
                     }
                 }

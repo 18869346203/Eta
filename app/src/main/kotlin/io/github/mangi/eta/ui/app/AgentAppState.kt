@@ -1387,6 +1387,28 @@ internal class AgentAppState(
     var characterExplicitlyDisabled by mutableStateOf(loadCharacterExplicitlyDisabled())
         private set
 
+    /**
+     * 新建会话是否自动绑定第一个角色。默认开，保持开箱即用；
+     * 关掉后新建会话就是纯聊天，不会因为角色库里还有卡而被自动套上角色。
+     */
+    var autoBindCharacterOnNewChat by mutableStateOf(loadAutoBindCharacter())
+        private set
+
+    fun setAutoBindCharacterOnNewChat(enabled: Boolean) {
+        autoBindCharacterOnNewChat = enabled
+        runCatching {
+            val editor = Prefs.localAgentPreferences()?.edit() ?: return@runCatching
+            editor.putBoolean(AUTO_BIND_CHARACTER_KEY, enabled)
+            editor.apply()
+        }
+        AndroidAgentLogger.info("auto bind character on new chat: enabled=" + enabled)
+        if (enabled) bindDefaultCharacterIfNeeded()
+    }
+
+    private fun loadAutoBindCharacter(): Boolean = runCatching {
+        Prefs.localAgentPreferences()?.getBoolean(AUTO_BIND_CHARACTER_KEY, true) ?: true
+    }.getOrDefault(true)
+
     private fun persistCharacterExplicitlyDisabled(disabled: Boolean) {
         characterExplicitlyDisabled = disabled
         runCatching {
@@ -1406,6 +1428,8 @@ internal class AgentAppState(
      */
     private fun bindDefaultCharacterIfNeeded() {
         if (homeState.roleplay != null || homeState.messages.isNotEmpty()) return
+        // 用户在设置里关掉了「自动带角色」：新建会话保持纯聊天。
+        if (!autoBindCharacterOnNewChat) return
         // 用户显式选了「不使用角色」：不要再自动绑第一个角色。
         if (characterExplicitlyDisabled) return
         if (roleplayAutoBindInFlight) return
@@ -3727,5 +3751,6 @@ private fun agentBooleanForUi(key: String): Boolean {
 }
 
 /** 侧栏「新建会话」绑定角色的 Prefs 键。 */
+private const val AUTO_BIND_CHARACTER_KEY = "agent_new_chat_auto_bind_character"
 private const val CHARACTER_FOR_NEW_CHAT_KEY = "character_for_new_chat"
 private const val CHARACTER_FOR_NEW_CHAT_DISABLED_KEY = "character_for_new_chat_disabled"
