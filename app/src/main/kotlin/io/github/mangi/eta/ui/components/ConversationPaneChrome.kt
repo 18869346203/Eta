@@ -135,15 +135,17 @@ internal object ConversationPanelMetrics {
     val GroupCardNestedIndent = 10.dp
     val GroupCardInnerTopPadding = 10.dp
     val GroupCardInnerBottomPadding = 8.dp
+    /** 分组标题卡片与下方会话行之间的留白。 */
+    val GroupCardToRowGap = 7.dp
 
     val FirstSectionTopPadding = 22.dp
     val SectionTopPadding = 20.dp
     val SectionBottomPadding = 6.dp
-    val RowMinHeight = 44.dp
+    val RowMinHeight = 38.dp
     val RowGap = 3.dp
     val RowCornerRadius = 14.dp
     val RowHorizontalPadding = 14.dp
-    val RowVerticalPadding = 10.dp
+    val RowVerticalPadding = 7.dp
     val CharacterAvatarSize = 24.dp
     val CharacterAvatarGap = 10.dp
     val ActiveDotSize = 6.dp

@@ -2013,6 +2013,8 @@ private fun ConversationSectionCard(
                     isFirstSection -> 8.dp
                     else -> ConversationPanelMetrics.GroupCardGap
                 },
+                // 展开后标题卡片与会话行之间留出呼吸感，收起时不占位。
+                bottom = if (collapsed) 0.dp else ConversationPanelMetrics.GroupCardToRowGap,
             )
             .clip(shape)
             .background(cardColor, shape),
