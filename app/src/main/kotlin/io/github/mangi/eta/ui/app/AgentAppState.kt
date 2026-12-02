@@ -1394,7 +1394,7 @@ internal class AgentAppState(
     var autoBindCharacterOnNewChat by mutableStateOf(loadAutoBindCharacter())
         private set
 
-    fun setAutoBindCharacterOnNewChat(enabled: Boolean) {
+    fun updateAutoBindCharacterOnNewChat(enabled: Boolean) {
         autoBindCharacterOnNewChat = enabled
         runCatching {
             val editor = Prefs.localAgentPreferences()?.edit() ?: return@runCatching

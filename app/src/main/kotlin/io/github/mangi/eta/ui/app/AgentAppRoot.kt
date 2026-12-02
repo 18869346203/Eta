@@ -922,7 +922,7 @@ fun AgentAppRoot(
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                             autoBindCharacterOnNewChat = agentState.autoBindCharacterOnNewChat,
-                            onAutoBindCharacterToggle = agentState::setAutoBindCharacterOnNewChat,
+                            onAutoBindCharacterToggle = agentState::updateAutoBindCharacterOnNewChat,
                         )
                     }
                     entry<AppRoute.SpeechSettings>(swipeDismiss = activeSwipeDismiss) {
