@@ -15,12 +15,83 @@ internal class AgentPrivateDatabaseTools(
     private val root: BoundedRootCommandExecutor,
 ) {
     fun execute(name: String, args: JSONObject): AgentModelClient.ToolResult? = when (name) {
-        "list_alarms" -> sensitive(readClockDatabase("CLOCK_DATA_UNAVAILABLE") { listAlarms(it, args) })
+        "list_alarms" -> sensitive(listAlarmsWithFallback(args))
         "list_active_timers" -> sensitive(readClockDatabase("CLOCK_DATA_UNAVAILABLE") { listTimers(it, args) })
         "search_clipboard_history" -> sensitive(readDatabase(CLIPBOARD_DATABASE, "CLIPBOARD_HISTORY_UNAVAILABLE") { searchClipboard(it, args) })
         "get_health_summary" -> sensitive(readDatabase(HEALTH_DATABASE, "HEALTH_DATA_UNAVAILABLE") { healthSummary(it, args) })
         else -> null
     }
+
+    /**
+     * 闹钟读取按「公开 API → dumpsys → 私有库」三级降级。
+     *
+     * 私有库那条路有三道坎：包名因机型而异、su 的 mount namespace 是空 tmpfs、
+     * root 复制出来的文件 SELinux MLS 类别与 app 进程不一致导致自己都打不开。
+     * 而 `AlarmManager.getNextAlarmClock()` 是 API 21 起的公开接口，不需要 Root，
+     * 也不受上面任何一条影响——日常「今天有没有闹钟」的需求它足够。
+     */
+    private fun listAlarmsWithFallback(args: JSONObject): String {
+        val limit = args.optInt("limit", 20).coerceIn(1, 50)
+        val next = nextAlarmClock()
+        // 数据库可用时给完整列表（含已关闭的），并把公开 API 的下一次响铃附在结果里。
+        val fromDatabase = runCatching {
+            readClockDatabase("CLOCK_DATA_UNAVAILABLE") { database -> listAlarms(database, args) }
+        }.getOrNull()
+        if (fromDatabase != null) {
+            val parsed = runCatching { JSONObject(fromDatabase) }.getOrNull()
+            if (parsed?.optBoolean("ok") == true) {
+                next?.let { parsed.put("next_alarm", it) }
+                return parsed.toString()
+            }
+        }
+        // 数据库读不到：至少把系统里真正会响的那一个闹铃报出来。
+        val fromDump = nextAlarmClockFromDumpsys()
+        if (next != null || fromDump != null) {
+            val items = JSONArray()
+            (fromDump ?: next)?.let { items.put(it) }
+            return JSONObject()
+                .put("ok", true)
+                .put("tool", "list_alarms")
+                .put("items", items)
+                .put("count", items.length())
+                .put("truncated", false)
+                .put("source", "alarm_manager")
+                .put("note", "只返回系统排定的下一个闹铃；完整闹钟列表需要读取时钟数据库")
+                .toString()
+        }
+        return error("CLOCK_DATA_UNAVAILABLE", CLOCK_UNAVAILABLE_MESSAGE)
+    }
+
+    /** 公开接口：系统排定的下一个闹铃（含触发时刻与来源包名）。 */
+    private fun nextAlarmClock(): JSONObject? = runCatching {
+        val alarmManager = context.getSystemService(android.app.AlarmManager::class.java) ?: return null
+        val info = alarmManager.nextAlarmClock ?: return null
+        val triggerAt = info.triggerTime
+        JSONObject()
+            .put("trigger_at_millis", triggerAt)
+            .put("trigger_at", formatTime(triggerAt))
+            .put("package", info.showIntent?.creatorPackage.orEmpty())
+    }.getOrNull()
+
+    /** 兜底：解析 dumpsys alarm 的 Next alarm clock 段，拿不到 API 结果时用。 */
+    private fun nextAlarmClockFromDumpsys(): JSONObject? = runCatching {
+        val result = root.execute("dumpsys alarm 2>/dev/null | head -c 65536", timeoutMillis = 8_000L)
+        if (!result.ok) return null
+        val line = result.stdout.lineSequence().firstOrNull { it.contains("Next alarm clock information") }
+            ?: return null
+        // 下一行形如：user:0 pendingSend:false time:1796220900000 = 2026-12-02 22:15:00
+        val timeMillis = Regex("time:(\\d{10,})").find(result.stdout.substringAfter(line))?.groupValues?.get(1)
+            ?.toLongOrNull() ?: return null
+        JSONObject()
+            .put("trigger_at_millis", timeMillis)
+            .put("trigger_at", formatTime(timeMillis))
+            .put("package", "")
+    }.getOrNull()
+
+    private fun formatTime(millis: Long): String = runCatching {
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+            .format(java.util.Date(millis))
+    }.getOrDefault(millis.toString())
 
     private fun listAlarms(database: SQLiteDatabase, args: JSONObject): String {
         if (!database.hasColumns("alarms", setOf("_id", "hour", "minutes", "enabled"))) {
@@ -200,14 +271,18 @@ internal class AgentPrivateDatabaseTools(
             append("[ -f ").append(shellQuote(source)).append(" ] || exit 21; ")
             append("[ ! -L ").append(shellQuote(source)).append(" ] || exit 22; ")
             append("[ \"\$(stat -c %s ").append(shellQuote(source)).append(")\" -le ").append(maxBytes).append(" ] || exit 23; ")
-            append("cp ").append(shellQuote(source)).append(' ').append(shellQuote(snapshot.absolutePath)).append(" || exit 24; ")
+            // 必须用 `cat src > dst` 而不是 `cp src dst`：目标文件是 app 自己 createTempFile
+            // 出来的，inode 与 SELinux MLS 类别都属于 app 进程；`cp` 会替换成 root 新建的文件，
+            // 落到 s0 而 app 在 s0:c…，MLS 禁止读下，结果 app 连自己 cacheDir 里的文件都打不开。
+            append("cat ").append(shellQuote(source)).append(" > ").append(shellQuote(snapshot.absolutePath)).append(" || exit 24; ")
             listOf("-wal", "-shm", "-journal").forEach { suffix ->
                 val extraSource = source + suffix
                 val extraTarget = snapshot.absolutePath + suffix
                 append("if [ -f ").append(shellQuote(extraSource)).append(" ]; then ")
                 append("[ ! -L ").append(shellQuote(extraSource)).append(" ] || exit 25; ")
                 append("[ \"\$(stat -c %s ").append(shellQuote(extraSource)).append(")\" -le ").append(maxBytes).append(" ] || exit 26; ")
-                append("cp ").append(shellQuote(extraSource)).append(' ').append(shellQuote(extraTarget)).append(" || exit 25; fi; ")
+                append(": > ").append(shellQuote(extraTarget)).append("; ")
+                append("cat ").append(shellQuote(extraSource)).append(" >> ").append(shellQuote(extraTarget)).append(" || exit 25; fi; ")
             }
         }
         val result = root.execute(command, timeoutMillis = 15_000L, maxOutputBytes = 8 * 1024)
