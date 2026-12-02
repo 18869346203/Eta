@@ -381,13 +381,9 @@ fun AgentAppRoot(
 
     fun createConversation() {
         focusManager.clearFocus()
-        // 角色库为空时没什么好选的，直接开普通会话。
-        if (characterOptions.isEmpty() && agentState.characterForNewChat == null) {
-            agentState.createConversation()
-            navigator.popToHome()
-            conversationPaneOpen = false
-            return
-        }
+        // 永远弹窗询问：characterOptions 只在打开过角色选择器后才有值，
+        // 用它判断「角色库是否为空」会在冷启动时恒为空、直接跳过弹窗。
+        // 角色库真的为空时，弹窗里「带角色」那行会进到角色选择器的空态提示。
         showNewChatChoice = true
     }
 
