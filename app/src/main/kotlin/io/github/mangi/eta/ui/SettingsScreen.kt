@@ -238,23 +238,13 @@ internal fun SettingsScreen(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
-    autoBindCharacterOnNewChat: Boolean = true,
-    onAutoBindCharacterToggle: (Boolean) -> Unit = {},
 ) {
-    SettingsPageContent(
-        context = context,
-        onNavigate = onNavigate,
-        onBack = onBack,
-        autoBindCharacterOnNewChat = autoBindCharacterOnNewChat,
-        onAutoBindCharacterToggle = onAutoBindCharacterToggle,
-    )
+    SettingsPageContent(context = context, onNavigate = onNavigate, onBack = onBack)
 }
 
 @Composable
 private fun SettingsPageContent(
     context: Context,
-    autoBindCharacterOnNewChat: Boolean,
-    onAutoBindCharacterToggle: (Boolean) -> Unit,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -876,20 +866,6 @@ private fun SettingsPageContent(
                                 )
                             },
                             onClick = { onNavigate(AppRoute.Characters) },
-                        )
-                    }
-                    item {
-                        CouiSwitchPreference(
-                            title = "新建会话自动带角色",
-                            summary = "关掉后「新建会话」保持纯聊天，不再自动套上角色卡",
-                            checked = autoBindCharacterOnNewChat,
-                            onCheckedChange = onAutoBindCharacterToggle,
-                            icon = {
-                                CouiSettingsIcon(
-                                    Icons.Rounded.PersonAdd,
-                                    SettingsIconColors.Orange,
-                                )
-                            },
                         )
                     }
                 }

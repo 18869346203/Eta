@@ -1,5 +1,8 @@
 package io.github.mangi.eta.ui.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.SportsBar
 import io.github.mangi.eta.ui.screens.selfcheck.DiagnosticsPatrolScreen
 import io.github.mangi.eta.ui.screens.selfcheck.FeatureSelfCheckScreen
 import android.Manifest
@@ -234,6 +237,7 @@ fun AgentAppRoot(
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 「用角色新建对话」：侧栏顶栏按钮触发，这里拉一次角色列表再弹选择框。
+    var showNewChatChoice by remember { mutableStateOf(false) }
     var showCharacterPicker by remember { mutableStateOf(false) }
     var characterOptions by remember { mutableStateOf<List<io.github.mangi.eta.agent.roleplay.CharacterProfile>>(emptyList()) }
     var characterPickerLoading by remember { mutableStateOf(false) }
@@ -376,7 +380,33 @@ fun AgentAppRoot(
 
     fun createConversation() {
         focusManager.clearFocus()
-        agentState.createConversation()
+        // 角色库为空时没什么好选的，直接开普通会话。
+        if (characterOptions.isEmpty() && agentState.characterForNewChat == null) {
+            agentState.createConversation()
+            navigator.popToHome()
+            conversationPaneOpen = false
+            return
+        }
+        showNewChatChoice = true
+    }
+
+    /** 弹窗里选「带角色」：有已选角色就用它，否则走角色选择弹窗。 */
+    fun createConversationWithCharacter() {
+        showNewChatChoice = false
+        val bound = agentState.characterForNewChat
+        if (bound != null) {
+            agentState.newConversationWithCharacter(bound.first)
+            navigator.popToHome()
+            conversationPaneOpen = false
+        } else {
+            showCharacterPicker = true
+        }
+    }
+
+    /** 弹窗里选「不带角色」：纯聊天会话，不套任何角色卡。 */
+    fun createConversationWithoutCharacter() {
+        showNewChatChoice = false
+        agentState.createConversationWithoutCharacter()
         navigator.popToHome()
         conversationPaneOpen = false
     }
@@ -921,9 +951,7 @@ fun AgentAppRoot(
                         SettingsScreen(
                             context = context,
                             onNavigate = { route -> pushRoute(route) },
-                            onBack = ::popRoute,
-                            autoBindCharacterOnNewChat = agentState.autoBindCharacterOnNewChat,
-                            onAutoBindCharacterToggle = agentState::updateAutoBindCharacterOnNewChat,
+                            onBack = ::popRoute
                         )
                     }
                     entry<AppRoute.SpeechSettings>(swipeDismiss = activeSwipeDismiss) {
@@ -1403,6 +1431,59 @@ fun AgentAppRoot(
     // 角色选择对话框：与界面风格无关，两种样式共用。
     //
     // 这里不能用 GlassDialog：它依赖 Miuix 的 glass overlay 宿主，放在 when (LocalUiStyle)
+    // 新建会话先问一句：带角色还是不带角色。
+    if (showNewChatChoice) {
+        Dialog(
+            onDismissRequest = { showNewChatChoice = false },
+            properties = DialogProperties(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(io.github.mangi.eta.ui.components.opaqueThemedSurface())
+                    .border(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                    .padding(18.dp),
+            ) {
+                Text(
+                    text = "新建对话",
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (agentState.characterForNewChat != null) {
+                        "当前默认角色：${agentState.characterForNewChat!!.second}"
+                    } else {
+                        "选一个角色进入剧情，或者开一个不套角色的普通对话。"
+                    },
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.height(14.dp))
+                NewChatChoiceRow(
+                    title = "带角色",
+                    subtitle = if (agentState.characterForNewChat != null) {
+                        "用「${agentState.characterForNewChat!!.second}」开始"
+                    } else {
+                        "从角色库里挑一个"
+                    },
+                    icon = Icons.Rounded.SportsBar,
+                    accent = MiuixTheme.colorScheme.primary,
+                    onClick = { createConversationWithCharacter() },
+                )
+                Spacer(Modifier.height(8.dp))
+                NewChatChoiceRow(
+                    title = "不带角色",
+                    subtitle = "普通对话，不套角色卡",
+                    icon = Icons.AutoMirrored.Rounded.Chat,
+                    accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    onClick = { createConversationWithoutCharacter() },
+                )
+            }
+        }
+    }
+
     // 之外时拿不到该宿主，弹窗会出现后立刻消失（表现为「点了没反应」）。
     // 改用系统 Dialog 窗口，与「会话分类」的对话框同一套做法。
     if (showCharacterPicker) {
@@ -1549,6 +1630,48 @@ fun AgentAppRoot(
                     }
                 }
             }
+        }
+    }
+}
+
+/** 新建对话方式选择弹窗里的一行。 */
+@Composable
+private fun NewChatChoiceRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = accent,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
