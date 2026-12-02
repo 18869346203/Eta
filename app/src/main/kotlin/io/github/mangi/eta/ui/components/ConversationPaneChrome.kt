@@ -130,7 +130,9 @@ internal object ConversationPanelMetrics {
     val WorkbenchRowHorizontalPadding = 16.dp
     val WorkbenchIconGap = 12.dp
 
-    val GroupCardCornerRadius = 18.dp
+    /** 分组标题卡片圆角：与会话行选中框（[RowCornerRadius]）同值，视觉上同一套语言；
+     *  卡片高约 36dp，14dp 约占 39%，既不接近胶囊也不显方。 */
+    val GroupCardCornerRadius = 14.dp
     val GroupCardGap = 10.dp
     val GroupCardNestedIndent = 10.dp
     val GroupCardInnerTopPadding = 10.dp
