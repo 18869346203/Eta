@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
@@ -79,6 +81,7 @@ import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.miuixProgressiveTopBarBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.layout.rememberIsWideScreen
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
@@ -253,8 +256,16 @@ internal fun AgentAppShell(
                 // 首页顶栏高度固定，不参与折叠；未绑定顶栏的滚动行为会吞掉聊天列表的单向滑动。
                 val scrollBehavior = if (currentRoute is AppRoute.Home) null else MiuixScrollBehavior()
                 val pageBackdrop = rememberGlassBackdrop()
+                val homeChatBg = LocalAppearanceSettings.current.chatBackground
+                val hasChatWallpaper = currentRoute is AppRoute.Home &&
+                    homeChatBg.type != ChatBackgroundType.NONE
+                Box(modifier = Modifier.fillMaxSize()) {
+                if (hasChatWallpaper) {
+                    ChatBackgroundLayer(settings = homeChatBg, modifier = Modifier.fillMaxSize())
+                }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
+                    containerColor = if (hasChatWallpaper) Color.Transparent else MiuixTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     ),
@@ -294,6 +305,7 @@ internal fun AgentAppShell(
                             content(padding)
                         }
                     }
+                }
                 }
             }
         }
@@ -507,6 +519,7 @@ private fun HomeMiuixTopBar(
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
+    val hasChatWallpaper = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
     val progressiveSource = miuixProgressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     var backgroundCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -530,8 +543,8 @@ private fun HomeMiuixTopBar(
 
     MiuixTopBarBackdrop(
         progressiveBackdrop = progressiveSource,
-        backgroundColor = surfaceColor,
-        fallbackBrush = bandBrush,
+        backgroundColor = if (hasChatWallpaper) Color.Transparent else surfaceColor,
+        fallbackBrush = if (hasChatWallpaper) SolidColor(Color.Transparent) else bandBrush,
         captureModifier = captureModifier,
     ) {
         Row(

@@ -107,7 +107,6 @@ import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
-import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
@@ -1139,16 +1138,8 @@ internal fun AgentConversationMessages(
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
-    val chatBackground = LocalAppearanceSettings.current.chatBackground
-    val showChatBackground = !assistantOverlay && chatBackground.type != ChatBackgroundType.NONE
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
         Box(modifier = modifier.clipToBounds()) {
-            if (showChatBackground) {
-                ChatBackgroundLayer(
-                    settings = chatBackground,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
             LazyColumn(
                 state = scrollState,
                 verticalArrangement = Arrangement.Top,
@@ -1553,6 +1544,7 @@ private fun AgentChatBottomBar(
     latestUsage: TokenUsageUi? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
+    val hasChatWallpaper = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
     val bottomBarInsets = rememberFloatingBottomBarInsets(
         baseInsets = WindowInsets.navigationBars,
         fixedBottomPadding = 10.dp,
@@ -1563,18 +1555,21 @@ private fun AgentChatBottomBar(
             .imePadding(),
     ) {
         // 底部以连续垂直渐隐承接悬浮输入胶囊，避免一整块不透明实心矩形把消息流生硬截断。
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.26f to surface.copy(alpha = 0.86f),
-                        0.55f to surface.copy(alpha = 0.98f),
-                        1.0f to surface,
+        // 有自定义聊天背景时不铺这条渐变，让壁纸从输入区下方透出（上游 Flat 壳同款处理）。
+        if (!hasChatWallpaper) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.26f to surface.copy(alpha = 0.86f),
+                            0.55f to surface.copy(alpha = 0.98f),
+                            1.0f to surface,
+                        ),
                     ),
-                ),
-        )
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -186,6 +186,29 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                ChatBackgroundSettingsSection(
+                    settings = appearance.chatBackground,
+                    hasCustomWallpaper = !appearance.chatBackground.customImagePath.isNullOrBlank(),
+                    onUpdate = { transformBg ->
+                        update { current ->
+                            current.copy(chatBackground = transformBg(current.chatBackground))
+                        }
+                    },
+                    onPickCustomWallpaper = {
+                        wallpaperPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    onResetDefault = {
+                        coroutineScope.launch {
+                            ChatBackgroundStorage.clearCustomWallpaper(context)
+                            AppearanceSettingsRepository.update { current ->
+                                current.copy(chatBackground = ChatBackgroundSettings())
+                            }
+                        }
+                    },
+                )
+
                 CouiPageBottomSpacer()
             }
         }
