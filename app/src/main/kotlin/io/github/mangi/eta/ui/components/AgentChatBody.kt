@@ -93,18 +93,21 @@ import androidx.compose.ui.util.fastCoerceIn
 import io.github.mangi.eta.R
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.mangi.eta.ui.app.AgentAppState
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.custom.CustomContinueHandler
 import io.github.mangi.eta.ui.components.custom.LocalCustomComposer
 import io.github.mangi.eta.ui.components.custom.LocalCustomContinue
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
@@ -1136,8 +1139,16 @@ internal fun AgentConversationMessages(
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
+    val chatBackground = LocalAppearanceSettings.current.chatBackground
+    val showChatBackground = !assistantOverlay && chatBackground.type != ChatBackgroundType.NONE
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
         Box(modifier = modifier.clipToBounds()) {
+            if (showChatBackground) {
+                ChatBackgroundLayer(
+                    settings = chatBackground,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             LazyColumn(
                 state = scrollState,
                 verticalArrangement = Arrangement.Top,

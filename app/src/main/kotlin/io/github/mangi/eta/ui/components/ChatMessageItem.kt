@@ -111,7 +111,10 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import io.github.mangi.eta.ui.components.coui.CouiMenu
 import io.github.mangi.eta.ui.components.coui.CouiMenuItem
 import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
@@ -741,6 +744,8 @@ private fun UserMessageBubble(
                         )
                     }
                     if (hasTextBubble) {
+                        val chatBg = LocalAppearanceSettings.current.chatBackground
+                        val bgCardSurface = if (assistantOverlay) null else resolveChatMessageCardSurface(chatBg, isDark)
                         val bubbleShape = when {
                             assistantOverlay && uiStyle == AppearanceUiStyle.COUI -> OverlayCouiUserBubbleShape
                             assistantOverlay -> OverlayUserBubbleShape
@@ -751,24 +756,36 @@ private fun UserMessageBubble(
                                 .widthIn(max = 316.dp)
                                 .clip(bubbleShape)
                                 .background(
-                                    color = if (assistantOverlay) {
-                                        overlayBubbleColor
-                                    } else {
-                                        miuixUserBubbleColor(isDark)
+                                    color = when {
+                                        assistantOverlay -> overlayBubbleColor
+                                        bgCardSurface != null -> if (isDark) {
+                                            Color(0xFF282B33).copy(alpha = bgCardSurface.alpha)
+                                        } else {
+                                            Color(0xFFF0F2F6).copy(alpha = bgCardSurface.alpha)
+                                        }
+                                        else -> miuixUserBubbleColor(isDark)
                                     },
                                     shape = bubbleShape,
                                 )
                                 .then(
                                     if (!assistantOverlay && !isEditing) {
-                                        Modifier.border(
-                                            width = 1.dp,
-                                            color = if (isDark) {
-                                                Color.White.copy(alpha = 0.13f)
-                                            } else {
-                                                MiuixTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                            },
-                                            shape = bubbleShape,
-                                        )
+                                        if (bgCardSurface != null) {
+                                            Modifier.border(
+                                                width = 0.5.dp,
+                                                color = resolveChatMessageCardBorder(chatBg, isDark),
+                                                shape = bubbleShape,
+                                            )
+                                        } else {
+                                            Modifier.border(
+                                                width = 1.dp,
+                                                color = if (isDark) {
+                                                    Color.White.copy(alpha = 0.13f)
+                                                } else {
+                                                    MiuixTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                                },
+                                                shape = bubbleShape,
+                                            )
+                                        }
                                     } else {
                                         Modifier
                                     },
@@ -1200,15 +1217,31 @@ private fun AgentMessageBlock(
         }
     }
 
+    val chatBgForBlock = LocalAppearanceSettings.current.chatBackground
+    val blockIsDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val blockCardSurface = if (assistantOverlay) null else resolveChatMessageCardSurface(chatBgForBlock, blockIsDark)
+    val blockCardBorder = if (assistantOverlay) Color.Transparent else resolveChatMessageCardBorder(chatBgForBlock, blockIsDark)
+    val blockCardShape = RoundedCornerShape(18.dp)
+
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = if (assistantOverlay) 16.dp else 20.dp,
-                end = if (assistantOverlay) 16.dp else 20.dp,
-                top = 4.dp,
-                bottom = 6.dp,
-            )
+        modifier = (if (blockCardSurface != null) {
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .clip(blockCardShape)
+                .background(blockCardSurface, blockCardShape)
+                .border(0.5.dp, blockCardBorder, blockCardShape)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (assistantOverlay) 16.dp else 20.dp,
+                    end = if (assistantOverlay) 16.dp else 20.dp,
+                    top = 4.dp,
+                    bottom = 6.dp,
+                )
+        })
             // 长按弹出会话快捷菜单；选择模式下让位给拖选。
             .then(
                 if (!selectionMode && onLongClick != null) {
