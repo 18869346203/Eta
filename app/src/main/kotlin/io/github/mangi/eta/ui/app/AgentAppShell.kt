@@ -580,12 +580,7 @@ private fun HomeMiuixTopBar(
         Modifier
     }
 
-    MiuixTopBarBackdrop(
-        progressiveBackdrop = progressiveSource,
-        backgroundColor = if (hasChatWallpaper) Color.Transparent else surfaceColor,
-        fallbackBrush = if (hasChatWallpaper) SolidColor(Color.Transparent) else bandBrush,
-        captureModifier = captureModifier,
-    ) {
+    val barRow: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -657,6 +652,19 @@ private fun HomeMiuixTopBar(
                     onOpenBrowser = onOpenBrowser,
                 )
             }
+        }
+    }
+    if (hasChatWallpaper) {
+        // 壁纸模式：完全不用顶栏背景层（连渐进模糊都不要），只让悬浮胶囊浮在壁纸上。
+        barRow()
+    } else {
+        MiuixTopBarBackdrop(
+            progressiveBackdrop = progressiveSource,
+            backgroundColor = surfaceColor,
+            fallbackBrush = bandBrush,
+            captureModifier = captureModifier,
+        ) {
+            barRow()
         }
     }
 }
