@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.app
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,8 +43,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -549,6 +553,12 @@ private fun HomeMiuixTopBar(
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
     val hasChatWallpaper = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+    val chipIsDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val chipColor = when {
+        !hasChatWallpaper -> Color.Transparent
+        chipIsDark -> Color(0xE61B1B1E)
+        else -> Color(0xE6F2F2F4)
+    }
     val progressiveSource = miuixProgressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     var backgroundCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -589,16 +599,27 @@ private fun HomeMiuixTopBar(
                 .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIconButton(
-                onClick = onOpenConversationPane,
-                backdrop = buttonBackdrop,
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(chipColor, CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = MiuixIcons.Glass.Sidebar,
-                    modifier = Modifier.size(28.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    contentDescription = stringResource(R.string.action_conversation_history),
-                )
+                GlassIconButton(
+                    onClick = onOpenConversationPane,
+                    backdrop = buttonBackdrop,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Glass.Sidebar,
+                        modifier = Modifier.size(28.dp),
+                        tint = if (hasChatWallpaper) {
+                            if (chipIsDark) Color.White else Color(0xFF1B1B1E)
+                        } else {
+                            MiuixTheme.colorScheme.onSurface
+                        },
+                        contentDescription = stringResource(R.string.action_conversation_history),
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -606,16 +627,36 @@ private fun HomeMiuixTopBar(
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                centerContent()
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(chipColor, RoundedCornerShape(50))
+                        .then(
+                            if (hasChatWallpaper) {
+                                Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    centerContent()
+                }
             }
-            TopBarOverflowMenu(
-                backdrop = buttonBackdrop,
-                isCurrentRoute = isCurrentRoute,
-                onNewConversation = onNewConversation,
-                onNewChatOnlyConversation = onNewChatOnlyConversation,
-                onOpenTerminal = onOpenTerminal,
-                onOpenBrowser = onOpenBrowser,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(chipColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                TopBarOverflowMenu(
+                    backdrop = buttonBackdrop,
+                    isCurrentRoute = isCurrentRoute,
+                    onNewConversation = onNewConversation,
+                    onNewChatOnlyConversation = onNewChatOnlyConversation,
+                    onOpenTerminal = onOpenTerminal,
+                    onOpenBrowser = onOpenBrowser,
+                )
+            }
         }
     }
 }
