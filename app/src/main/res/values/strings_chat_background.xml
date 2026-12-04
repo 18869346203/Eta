@@ -14,6 +14,7 @@
     <string name="chat_bg_dim_label">Background dim</string>
     <string name="chat_bg_card_alpha_label">Message card opacity</string>
     <string name="chat_bg_surface_style_label">Message surface</string>
+    <string name="chat_bg_surface_transparent">No card</string>
     <string name="chat_bg_surface_solid">Solid card</string>
     <string name="chat_bg_surface_translucent">Translucent card</string>
     <string name="chat_bg_preview_user">Summarize today\'s progress</string>

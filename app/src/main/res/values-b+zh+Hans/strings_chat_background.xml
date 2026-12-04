@@ -14,6 +14,7 @@
     <string name="chat_bg_dim_label">背景压暗程度</string>
     <string name="chat_bg_card_alpha_label">消息底板不透明度</string>
     <string name="chat_bg_surface_style_label">消息材质</string>
+    <string name="chat_bg_surface_transparent">无底板</string>
     <string name="chat_bg_surface_solid">纯色卡片</string>
     <string name="chat_bg_surface_translucent">轻透明底板</string>
     <string name="chat_bg_preview_user">帮我整理今天的进展</string>
