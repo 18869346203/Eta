@@ -7,14 +7,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -25,6 +29,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 聊天消息列表的滚动像素偏移，供背景层做视差；由聊天页写入，壳层背景层读取。 */
+internal val LocalChatBackgroundScroll = compositionLocalOf<MutableState<Float>?> { null }
 
 /**
  * 聊天区静态背景层。
@@ -38,13 +45,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ChatBackgroundLayer(
     settings: ChatBackgroundSettings,
     modifier: Modifier = Modifier,
+    scrollOffsetPx: Float = 0f,
 ) {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val baseColor = if (isDark) MiuixTheme.colorScheme.background else Color(0xFFFFFFFF)
     val dimAlpha = settings.dimAlpha.coerceIn(0f, 0.7f)
     val veilColor = if (isDark) Color.Black else Color(0xFFF8F9FC)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         when (settings.type) {
             ChatBackgroundType.NONE -> {
                 Box(modifier = Modifier.fillMaxSize().background(baseColor))
@@ -83,17 +91,53 @@ internal fun ChatBackgroundLayer(
                     Box(modifier = Modifier.fillMaxSize().background(baseColor))
                 } else {
                     val blurDp = settings.blurDp.coerceIn(0f, 24f)
-                    val imageModifier = if (blurDp > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Modifier.fillMaxSize().blur(blurDp.dp)
+                    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    // 视差：慢速跟随列表滚动，位移限制 ±80px，配合 1.08 倍缩放保证不露边。
+                    val parallaxPx = (scrollOffsetPx * 0.12f).coerceIn(-80f, 80f)
+
+                    if (blurDp > 0f && blurSupported) {
+                        // 分层模糊：远层更大模糊 + 低透明度做柔光底，近层常规模糊压在上面，形成层次。
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.55f,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.16f
+                                    scaleY = 1.16f
+                                    translationY = parallaxPx
+                                }
+                                .blur((blurDp + 12f).dp),
+                        )
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.08f
+                                    scaleY = 1.08f
+                                    translationY = parallaxPx
+                                }
+                                .blur(blurDp.dp),
+                        )
                     } else {
-                        Modifier.fillMaxSize()
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.08f
+                                    scaleY = 1.08f
+                                    translationY = parallaxPx
+                                },
+                        )
                     }
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = imageModifier,
-                    )
                 }
 
                 if (dimAlpha > 0f) {

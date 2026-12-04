@@ -107,6 +107,7 @@ import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
+import io.github.mangi.eta.ui.components.chat.shell.LocalChatBackgroundScroll
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
@@ -1138,6 +1139,13 @@ internal fun AgentConversationMessages(
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
+    val chatBgScrollState = LocalChatBackgroundScroll.current
+    LaunchedEffect(scrollState, chatBgScrollState) {
+        if (chatBgScrollState != null) {
+            snapshotFlow { scrollState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset ?: 0 }
+                .collect { offset -> chatBgScrollState.value = offset.toFloat() }
+        }
+    }
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
         Box(modifier = modifier.clipToBounds()) {
             LazyColumn(

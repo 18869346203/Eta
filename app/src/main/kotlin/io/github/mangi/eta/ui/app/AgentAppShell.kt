@@ -82,6 +82,7 @@ import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.miuixProgressiveTopBarBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
+import io.github.mangi.eta.ui.components.chat.shell.LocalChatBackgroundScroll
 import io.github.mangi.eta.ui.layout.rememberIsWideScreen
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
@@ -185,16 +186,31 @@ internal fun AgentAppShell(
                 val dark = CouiTheme.isDark
                 val colors = CouiPageDefaults.themeColors()
                 val backdrop = rememberCouiPageBackdrop(colors.background)
+                val couiChatBg = LocalAppearanceSettings.current.chatBackground
+                val hasCouiWallpaper = currentRoute is AppRoute.Home &&
+                    couiChatBg.type != ChatBackgroundType.NONE
+                val couiChatScroll = remember { mutableStateOf(0f) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                if (hasCouiWallpaper) {
+                    ChatBackgroundLayer(
+                        settings = couiChatBg,
+                        modifier = Modifier.fillMaxSize(),
+                        scrollOffsetPx = couiChatScroll.value,
+                    )
+                }
                 CouiLayoutScaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = colors.background,
+                    containerColor = if (hasCouiWallpaper) Color.Transparent else colors.background,
                     contentWindowInsets = WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     ),
                     topBar = {
                         when (currentRoute) {
                             AppRoute.Settings -> Unit
-                            AppRoute.Home -> CouiFixedTopBar(backdrop, colors.background) {
+                            AppRoute.Home -> CouiFixedTopBar(
+                                backdrop,
+                                if (hasCouiWallpaper) Color.Transparent else colors.background,
+                            ) {
                                 val windowSize = LocalWindowInfo.current.containerDpSize
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
@@ -249,7 +265,12 @@ internal fun AgentAppShell(
                         }
                     },
                 ) { padding ->
-                    CouiBackdropContent(backdrop) { content(padding) }
+                    CouiBackdropContent(backdrop) {
+                        CompositionLocalProvider(LocalChatBackgroundScroll provides couiChatScroll) {
+                            content(padding)
+                        }
+                    }
+                }
                 }
             }
             AppearanceUiStyle.MIUIX -> {
@@ -259,9 +280,14 @@ internal fun AgentAppShell(
                 val homeChatBg = LocalAppearanceSettings.current.chatBackground
                 val hasChatWallpaper = currentRoute is AppRoute.Home &&
                     homeChatBg.type != ChatBackgroundType.NONE
+                val miuixChatScroll = remember { mutableStateOf(0f) }
                 Box(modifier = Modifier.fillMaxSize()) {
                 if (hasChatWallpaper) {
-                    ChatBackgroundLayer(settings = homeChatBg, modifier = Modifier.fillMaxSize())
+                    ChatBackgroundLayer(
+                        settings = homeChatBg,
+                        modifier = Modifier.fillMaxSize(),
+                        scrollOffsetPx = miuixChatScroll.value,
+                    )
                 }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -292,7 +318,10 @@ internal fun AgentAppShell(
                         }
                     },
                 ) { padding ->
-                    CompositionLocalProvider(LocalGlassPageBackdrop provides pageBackdrop) {
+                    CompositionLocalProvider(
+                        LocalGlassPageBackdrop provides pageBackdrop,
+                        LocalChatBackgroundScroll provides miuixChatScroll,
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
