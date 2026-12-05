@@ -141,6 +141,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RichTooltip
@@ -187,7 +189,11 @@ internal fun rememberChatImageBitmap(
     LaunchedEffect(cacheKey) {
         if (asyncBitmap != null || source.isBlank() || source.startsWith("data:", ignoreCase = true)) return@LaunchedEffect
         val decoded = withContext(Dispatchers.IO) {
-            decodeLocalFileBitmap(source, maxDimensionPx)
+            if (source.startsWith("http://", ignoreCase = true) || source.startsWith("https://", ignoreCase = true)) {
+                decodeRemoteBitmap(source, maxDimensionPx)
+            } else {
+                decodeLocalFileBitmap(source, maxDimensionPx)
+            }
         }
         if (decoded != null) {
             chatImageBitmapCache.put(cacheKey, decoded)
@@ -205,6 +211,30 @@ internal fun decodeDataUrlBitmap(dataUrl: String): ImageBitmap? {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
     }.getOrNull()
 }
+
+private fun decodeRemoteBitmap(url: String, maxDimensionPx: Int): ImageBitmap? = runCatching {
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 8_000
+        readTimeout = 12_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "Eta/Android")
+    }
+    connection.inputStream.use { input ->
+        val bytes = input.readBytes()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val w = bounds.outWidth
+        val h = bounds.outHeight
+        if (w <= 0 || h <= 0) return@use null
+        var sample = 1
+        val limit = maxDimensionPx.coerceAtLeast(256)
+        while ((w / sample) > limit || (h / sample) > limit) sample *= 2
+        BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        )?.asImageBitmap()
+    }.also { connection.disconnect() }
+}.getOrNull()
 
 private fun decodeLocalFileBitmap(source: String, maxDimensionPx: Int): ImageBitmap? {
     val file = File(source.removePrefix("file://").trim())
@@ -1245,6 +1275,8 @@ private fun AgentMessageBlock(
                 val mermaidGraph = remember(message.content) { parseMermaidSpec(message.content) }
                 val formSpec = remember(message.content) { parseFormSpec(message.content) }
                 val docSpec = remember(message.content) { parseDocSpec(message.content) }
+                val gallerySpec = remember(message.content) { parseGallerySpec(message.content) }
+                val taskCardSpec = remember(message.content) { parseTaskCardSpec(message.content) }
                 when {
                     mermaidGraph != null -> RichMermaidBlock(
                         graph = mermaidGraph,
@@ -1254,12 +1286,20 @@ private fun AgentMessageBlock(
                         spec = chartSpec,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    gallerySpec != null -> RichGalleryBlock(
+                        spec = gallerySpec,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     formSpec != null -> RichFormBlock(
                         spec = formSpec,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     docSpec != null -> RichDocBlock(
                         spec = docSpec,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    taskCardSpec != null -> RichTaskCardBlock(
+                        spec = taskCardSpec,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     else -> CustomMessageSelection(
