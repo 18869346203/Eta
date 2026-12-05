@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,6 +79,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -251,12 +254,22 @@ internal fun AgentChatInputBar(
     val textFieldState = LocalCustomComposer.current ?: rememberTextFieldState(initialText = input)
     var inputFocused by remember { mutableStateOf(false) }
     var requestFocusNext by remember { mutableStateOf(false) }
-    val inputExpanded = inputFocused || textFieldState.text.isNotBlank() || isEditingMessage ||
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    val inputExpanded = inputFocused || imeVisible || textFieldState.text.isNotBlank() || isEditingMessage ||
         pendingImages.isNotEmpty() || pendingFileReferences.isNotEmpty() || queuedMessages.isNotEmpty()
     LaunchedEffect(inputExpanded) {
         if (inputExpanded && requestFocusNext) {
             focusRequester.requestFocus()
             requestFocusNext = false
+        }
+    }
+    LaunchedEffect(imeVisible, inputFocused) {
+        val hasDraft = textFieldState.text.isNotBlank() || isEditingMessage ||
+            pendingImages.isNotEmpty() || pendingFileReferences.isNotEmpty() || queuedMessages.isNotEmpty()
+        if (!imeVisible && !hasDraft) {
+            focusManager.clearFocus()
+            inputFocused = false
         }
     }
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
