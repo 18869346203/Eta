@@ -575,7 +575,7 @@ private fun HomeMiuixTopBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(GlassTopAppBarDefaults.ButtonSize)
                         .clip(RoundedCornerShape(50))
                         .background(
                             MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
