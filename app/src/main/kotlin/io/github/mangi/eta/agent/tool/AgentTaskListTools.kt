@@ -84,9 +84,9 @@ internal object AgentTaskListTools {
     }
 
     fun execute(conversationId: String?, args: JSONObject): JSONObject {
-        val conv = conversationId?.takeIf { it.isNotBlank() }
-            ?: return JSONObject().put("ok", false).put("error", "NO_CONVERSATION")
-        val array = args.optJSONArray("tasks") ?: return JSONObject().put("ok", false).put("error", "tasks is required")
+        val conv = conversationId?.takeIf { it.isNotBlank() }.orEmpty()
+        val array = (args.optJSONArray("tasks") ?: args.optJSONArray("items"))
+            ?: return JSONObject().put("ok", false).put("error", "tasks is required")
         val tasks = buildList {
             for (i in 0 until array.length()) {
                 val o = array.optJSONObject(i) ?: continue

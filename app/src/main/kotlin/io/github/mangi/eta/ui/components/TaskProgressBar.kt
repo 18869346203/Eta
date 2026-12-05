@@ -49,11 +49,9 @@ internal fun TaskProgressBar(
     modifier: Modifier = Modifier,
 ) {
     val all by AgentTaskListStore.all.collectAsState()
-    val tasks = all[conversationId].orEmpty()
+    val tasks = (all[conversationId] ?: all[""] ?: all.values.singleOrNull()).orEmpty()
     if (tasks.isEmpty()) return
     val completed = tasks.count { it.status == AgentTaskStatus.COMPLETED }
-    val allDone = completed == tasks.size
-    if (allDone && !isStreaming) return
     val current = tasks.firstOrNull { it.status == AgentTaskStatus.IN_PROGRESS }
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
     var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
