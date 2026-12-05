@@ -573,7 +573,24 @@ private fun HomeMiuixTopBar(
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                centerContent()
+                Box(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                            RoundedCornerShape(50),
+                        )
+                        .border(
+                            0.5.dp,
+                            MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            RoundedCornerShape(50),
+                        )
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    centerContent()
+                }
             }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,

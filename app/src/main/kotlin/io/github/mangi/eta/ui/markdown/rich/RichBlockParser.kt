@@ -193,6 +193,20 @@ internal object RichBlockParser {
     fun parseImageGrid(rawBody: String): ImageGridSpec? {
         val trimmed = rawBody.trim()
         if (trimmed.isEmpty()) return null
+        // 兼容普通列表写法：- https://... — 说明
+        if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) {
+            val urlRegex = Regex("""https?://\S+""")
+            val items = trimmed.lines().mapNotNull { raw ->
+                val line = raw.trim().removePrefix("-").trim()
+                val match = urlRegex.find(line) ?: return@mapNotNull null
+                val url = match.value
+                val caption = line.removeRange(match.range)
+                    .trim().trim('-', '—', '|', ':', '：', ' ', '\t')
+                    .takeIf { it.isNotBlank() }
+                ImageGridItemSpec(url = url, caption = caption)
+            }.take(4)
+            return ImageGridSpec(title = null, items = items).takeIf { items.isNotEmpty() }
+        }
         val root = runCatching { json.parseToJsonElement(trimmed) }.getOrNull() ?: return null
         val title: String?
         val rawArray: JsonArray
