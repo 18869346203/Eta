@@ -1341,23 +1341,6 @@ internal fun AgentConversationMessages(
                     }
                 }
             }
-            if (messagesBackdrop != null && topInset > 0.dp && isRuntimeShaderSupported()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .progressiveTextureBlur(
-                            backdrop = messagesBackdrop,
-                            shape = RectangleShape,
-                            gradient = ProgressiveBlur.Top.copy(curve = 0.35f),
-                            blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                            colors = BlurDefaults.blurColors(
-                                blendColors = listOf(BlendColorEntry(Color.Transparent)),
-                            ),
-                        ),
-                )
-            }
         }
     }
 }
