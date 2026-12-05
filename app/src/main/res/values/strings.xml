@@ -1640,4 +1640,10 @@
   <string name="diag_patrol_custom_close">关闭</string>
   <string name="diag_patrol_custom_copy_path">复制规则文件路径</string>
   <string name="diag_patrol_custom_copied_path">已复制规则文件路径</string>
+    <string name="task_list_archived_summary">Task list · %1$d/%2$d</string>
+    <string name="task_list_collapse">Collapse</string>
+    <string name="task_list_expand">Expand</string>
+    <string name="task_list_progress_running">%1$d/%2$d · %3$s</string>
+    <string name="task_list_progress_completed">Completed %1$d/%2$d</string>
+    <string name="task_list_progress_paused">Paused %1$d/%2$d · %3$s</string>
 </resources>

@@ -19,6 +19,8 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
+import io.github.mangi.eta.agent.tasklist.TaskListToolExecutor
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
@@ -248,7 +250,7 @@ internal class AgentLocalTools(
             }
             when (toolCall.name) {
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
-                AgentTaskListTools.NAME -> textResult(AgentTaskListTools.execute(conversationId, args).toString())
+                AgentTaskListToolCatalog.TOOL_NAME -> TaskListToolExecutor.execute(args)
                 AgentAskToolCatalog.ASK_USER -> textResult(askUser(args))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> {
