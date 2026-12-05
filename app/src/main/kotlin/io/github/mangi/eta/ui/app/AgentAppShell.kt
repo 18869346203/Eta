@@ -552,13 +552,6 @@ private fun HomeMiuixTopBar(
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val hasChatWallpaper = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
-    val chipIsDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val chipColor = when {
-        !hasChatWallpaper -> Color.Transparent
-        chipIsDark -> Color(0xE61B1B1E)
-        else -> Color(0xE6F2F2F4)
-    }
     val progressiveSource = miuixProgressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     var backgroundCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -611,21 +604,7 @@ private fun HomeMiuixTopBar(
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(chipColor, RoundedCornerShape(50))
-                        .then(
-                            if (hasChatWallpaper) {
-                                Modifier.padding(horizontal = 16.dp)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    centerContent()
-                }
+                centerContent()
             }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,
@@ -637,24 +616,13 @@ private fun HomeMiuixTopBar(
             )
         }
     }
-    if (hasChatWallpaper) {
-        MiuixTopBarBackdrop(
-            progressiveBackdrop = progressiveSource,
-            backgroundColor = Color.Transparent,
-            fallbackBrush = SolidColor(Color.Transparent),
-            captureModifier = captureModifier,
-        ) {
-            barRow()
-        }
-    } else {
-        MiuixTopBarBackdrop(
-            progressiveBackdrop = progressiveSource,
-            backgroundColor = surfaceColor,
-            fallbackBrush = bandBrush,
-            captureModifier = captureModifier,
-        ) {
-            barRow()
-        }
+    MiuixTopBarBackdrop(
+        progressiveBackdrop = progressiveSource,
+        backgroundColor = surfaceColor,
+        fallbackBrush = bandBrush,
+        captureModifier = captureModifier,
+    ) {
+        barRow()
     }
 }
 
