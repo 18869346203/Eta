@@ -637,14 +637,7 @@ private fun HomeMiuixTopBar(
             )
         }
     }
-    MiuixTopBarBackdrop(
-        progressiveBackdrop = progressiveSource,
-        backgroundColor = surfaceColor,
-        fallbackBrush = bandBrush,
-        captureModifier = captureModifier,
-    ) {
-        barRow()
-    }
+    barRow()
 }
 
 @Composable

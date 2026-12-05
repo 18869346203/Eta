@@ -248,6 +248,7 @@ internal class AgentLocalTools(
             }
             when (toolCall.name) {
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
+                AgentTaskListTools.NAME -> textResult(AgentTaskListTools.execute(conversationId, args).toString())
                 AgentAskToolCatalog.ASK_USER -> textResult(askUser(args))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> {

@@ -1274,6 +1274,10 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
+                val chartSpec = remember(message.content) { parseChartSpec(message.content) }
+                if (chartSpec != null) {
+                    RichChartBlock(spec = chartSpec, modifier = Modifier.fillMaxWidth())
+                } else {
                 CustomMessageSelection(
                     explicitSelection = selectionMode,
                     onCopiedSelection = onCopiedSelection,
@@ -1284,6 +1288,7 @@ private fun AgentMessageBlock(
                         parsed = completedDocument,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
                 }
             }
             message.content.isNotBlank() -> {

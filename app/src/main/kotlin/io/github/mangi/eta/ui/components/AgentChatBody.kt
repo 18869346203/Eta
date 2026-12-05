@@ -563,6 +563,10 @@ private fun AgentChatScaffold(
             )
             // 卡片内正在输入时让位：避免两个可写区域同时在场。
             if (!askEditing) {
+            TaskProgressBar(
+                conversationId = conversationId,
+                isStreaming = isStreaming,
+            )
             AgentChatBottomBar(
                 input = input,
                 isCompacting = isCompacting,
@@ -1154,7 +1158,7 @@ internal fun AgentConversationMessages(
         }
     }
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
-        Box(modifier = modifier.clipToBounds()) {
+        Box(modifier = modifier.clipToBounds().padding(top = topInset)) {
             LazyColumn(
                 state = scrollState,
                 verticalArrangement = Arrangement.Top,
@@ -1165,7 +1169,7 @@ internal fun AgentConversationMessages(
                     .nestedScroll(historyPaging.scrollConnection)
                     .overScrollVertical(),
                 contentPadding = PaddingValues(
-                    top = topInset + if (assistantOverlay) 8.dp else 10.dp,
+                    top = if (assistantOverlay) 8.dp else 10.dp,
                     bottom = bottomInset + 14.dp,
                 ),
                 overscrollEffect = null,
