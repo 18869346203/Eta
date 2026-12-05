@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -248,6 +249,16 @@ internal fun AgentChatInputBar(
     // 优先用上层提供的 composer：引用追问要把引用写进同一个输入框。
     // 无上层的场景（概览浮窗）退回自建，行为不变。
     val textFieldState = LocalCustomComposer.current ?: rememberTextFieldState(initialText = input)
+    var inputFocused by remember { mutableStateOf(false) }
+    var requestFocusNext by remember { mutableStateOf(false) }
+    val inputExpanded = inputFocused || textFieldState.text.isNotBlank() || isEditingMessage ||
+        pendingImages.isNotEmpty() || pendingFileReferences.isNotEmpty() || queuedMessages.isNotEmpty()
+    LaunchedEffect(inputExpanded) {
+        if (inputExpanded && requestFocusNext) {
+            focusRequester.requestFocus()
+            requestFocusNext = false
+        }
+    }
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val recognitionEnabled = speechSettings?.recognitionEnabled == true
     val dictation = rememberSpeechInput(
@@ -519,6 +530,7 @@ internal fun AgentChatInputBar(
             ) {
                 // 输入框内部顶部一行：左＝速度读数，右＝能力胶囊。
                 // 轮次横条已移到框外上方居中，这里只放这两个只读指示。
+                if (inputExpanded) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -538,6 +550,8 @@ internal fun AgentChatInputBar(
                     Spacer(Modifier.weight(1f))
                     CapabilityCapsule()
                 }
+                }
+                if (inputExpanded) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -581,7 +595,8 @@ internal fun AgentChatInputBar(
                         state = textFieldState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focusRequester),
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { inputFocused = it.isFocused },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
@@ -590,6 +605,7 @@ internal fun AgentChatInputBar(
                             maxHeightInLines = 6,
                         ),
                     )
+                }
                 }
 
                 Row(
@@ -621,7 +637,7 @@ internal fun AgentChatInputBar(
 
                             Spacer(modifier = Modifier.width(2.dp))
 
-                            if (availableReasoningEfforts.isNotEmpty()) {
+                            if (availableReasoningEfforts.isNotEmpty() && inputExpanded) {
                                 ThinkingEffortChip(
                                     effort = reasoningEffort,
                                     options = availableReasoningEfforts,
@@ -633,9 +649,28 @@ internal fun AgentChatInputBar(
                             }
                         }
 
-                        Spacer(modifier = Modifier.weight(1f))
+                        if (!inputExpanded) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.chat_input_hint),
+                                style = MiuixTheme.textStyles.body1.copy(lineHeight = 22.sp),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        requestFocusNext = true
+                                        inputFocused = true
+                                    },
+                            )
+                        }
 
-                        if (showContextUsage && contextUsage.contextTokens != null) {
+                        if (inputExpanded) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        if (inputExpanded && showContextUsage && contextUsage.contextTokens != null) {
                             AgentContextUsageButton(
                                 usage = contextUsage,
                                 onCompact = onCompactContext,
@@ -722,6 +757,7 @@ internal fun AgentChatInputBar(
                             animationSpec = tween(durationMillis = 160),
                             label = "send_button_color",
                         )
+                        if (inputExpanded) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -784,6 +820,7 @@ internal fun AgentChatInputBar(
                                     )
                                 }
                             }
+                        }
                         }
                 }
             }
