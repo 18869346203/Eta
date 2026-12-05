@@ -43,6 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -332,14 +335,50 @@ private fun MarkdownText(
         )
     }
     val reveal = scope.reveal
+    // 行内代码形态的绝对路径做成可点击：点名 MT 管理器 / 系统打开。
+    val context = LocalContext.current
+    val pathRanges = remember(block.text) {
+        PATH_PATTERN.findAll(block.text.text).mapNotNull { match ->
+            val range = match.range
+            MarkdownPathLinks.resolve(block.text.text.substring(range))?.let { range }
+        }.toList()
+    }
+    val pathLinkColor = MiuixTheme.colorScheme.primary
+    val displayText = remember(block.text, pathRanges, pathLinkColor) {
+        if (pathRanges.isEmpty()) block.text else {
+            androidx.compose.ui.text.AnnotatedString.Builder(block.text).apply {
+                pathRanges.forEach { range ->
+                    addStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = pathLinkColor,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                        ),
+                        range.first,
+                        range.last + 1,
+                    )
+                }
+            }.toAnnotatedString()
+        }
+    }
+    var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val pathTapModifier = if (pathRanges.isEmpty()) Modifier else Modifier.pointerInput(pathRanges) {
+        detectTapGestures { position ->
+            val layout = textLayout ?: return@detectTapGestures
+            val offset = layout.getOffsetForPosition(position)
+            pathRanges.firstOrNull { offset in it }?.let { range ->
+                MarkdownPathLinks.open(context, block.text.text.substring(range).trim())
+            }
+        }
+    }
     // 空单元格没有可显现的文字，也不占用显现协调器的 key。
     if (reveal == null || block.text.isEmpty()) {
         Text(
-            text = block.text,
+            text = displayText,
             style = style,
             softWrap = softWrap,
             inlineContent = inlineContent,
-            modifier = modifier,
+            modifier = modifier.then(pathTapModifier),
+            onTextLayout = { textLayout = it },
         )
         return
     }
@@ -354,12 +393,15 @@ private fun MarkdownText(
     // 显现裁剪按字素边界逐帧变化，关闭像素对齐可避免裁剪边缘抖动。
     val animatedStyle = remember(style) { style.copy(textMotion = TextMotion.Animated) }
     Text(
-        text = block.text,
+        text = displayText,
         style = animatedStyle,
         softWrap = softWrap,
         inlineContent = inlineContent,
-        modifier = modifier.smoothTextReveal(revealState),
-        onTextLayout = { layout -> revealState.onTextLayout(block.text.text, layout, atomicSpans) },
+        modifier = modifier.smoothTextReveal(revealState).then(pathTapModifier),
+        onTextLayout = { layout ->
+            textLayout = layout
+            revealState.onTextLayout(displayText.text, layout, atomicSpans)
+        },
     )
 }
 
@@ -854,3 +896,6 @@ private val MarkdownColumnAlign.textAlign: TextAlign
 
 private val TableMinColumnWidth = 72.dp
 private val TableMaxColumnWidth = 260.dp
+
+/** 匹配行内代码形态的绝对路径（常见可打开扩展名），再由 MarkdownPathLinks.resolve 校验存在性。 */
+private val PATH_PATTERN = Regex("""/[^\s`<>"]+\.(?:apk|zip|pdf|png|jpg|jpeg|webp|gif|bmp|heic|txt|log|json|xml|csv|ini|conf|md|kt|java|py|sh|js|ts|css|html|yml|yaml|mp4|mkv|webm|mp3|m4a|wav|ogg|flac)\b""", RegexOption.IGNORE_CASE)
