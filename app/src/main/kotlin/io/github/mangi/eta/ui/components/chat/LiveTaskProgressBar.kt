@@ -52,6 +52,12 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tasklist.TaskListItemSnapshot
 import io.github.mangi.eta.agent.tasklist.TaskListItemStatus
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
+import io.github.mangi.eta.ui.components.ShimmerText
+import io.github.mangi.eta.ui.components.ExpandChevron
+import io.github.mangi.eta.ui.components.ExpandDownEnter
+import io.github.mangi.eta.ui.components.CollapseUpExit
+import io.github.mangi.eta.ui.components.WorkGutterWidth
+import io.github.mangi.eta.ui.components.WorkGutterGap
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.chat.shell.rememberFlatChatPalette

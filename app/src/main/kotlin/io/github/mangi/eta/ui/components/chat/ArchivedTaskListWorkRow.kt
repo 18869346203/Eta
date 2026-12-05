@@ -25,6 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
+import io.github.mangi.eta.ui.components.ShimmerText
+import io.github.mangi.eta.ui.components.ExpandChevron
+import io.github.mangi.eta.ui.components.ExpandDownEnter
+import io.github.mangi.eta.ui.components.CollapseUpExit
+import io.github.mangi.eta.ui.components.WorkGutterWidth
+import io.github.mangi.eta.ui.components.WorkGutterGap
 import io.github.mangi.eta.ui.components.LocalOnChatItemExpand
 import io.github.mangi.eta.ui.components.WorkRowHeight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
