@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.app
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +43,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +83,11 @@ import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.miuixProgressiveTopBarBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
+import io.github.mangi.eta.ui.components.chat.shell.ChatShellMode
+import io.github.mangi.eta.ui.components.chat.shell.FlatCircleIconButton
+import io.github.mangi.eta.ui.components.chat.shell.FlatTopBarContainer
+import io.github.mangi.eta.ui.components.chat.shell.LocalChatShellMode
+import io.github.mangi.eta.ui.components.chat.shell.rememberFlatChatPalette
 import io.github.mangi.eta.ui.layout.rememberIsWideScreen
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
@@ -506,6 +515,18 @@ private fun HomeMiuixTopBar(
     onOpenBrowser: () -> Unit,
     centerContent: @Composable () -> Unit,
 ) {
+    if (LocalChatShellMode.current == ChatShellMode.FlatMinimal) {
+        FlatHomeTopBar(
+            isCurrentRoute = isCurrentRoute,
+            onOpenConversationPane = onOpenConversationPane,
+            onNewConversation = onNewConversation,
+            onNewChatOnlyConversation = onNewChatOnlyConversation,
+            onOpenTerminal = onOpenTerminal,
+            onOpenBrowser = onOpenBrowser,
+            centerContent = centerContent,
+        )
+        return
+    }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val progressiveSource = miuixProgressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
@@ -579,6 +600,73 @@ private fun HomeMiuixTopBar(
 }
 
 @Composable
+private fun FlatHomeTopBar(
+    isCurrentRoute: Boolean,
+    onOpenConversationPane: () -> Unit,
+    onNewConversation: () -> Unit,
+    onNewChatOnlyConversation: () -> Unit,
+    onOpenTerminal: () -> Unit,
+    onOpenBrowser: () -> Unit,
+    centerContent: @Composable () -> Unit,
+) {
+    val palette = rememberFlatChatPalette()
+    FlatTopBarContainer(palette = palette) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                .height(60.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlatCircleIconButton(
+                onClick = onOpenConversationPane,
+                contentDescription = stringResource(R.string.action_conversation_history),
+                palette = palette,
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Glass.Sidebar,
+                    modifier = Modifier.size(22.dp),
+                    tint = palette.textPrimary,
+                    contentDescription = null,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .shadow(4.dp, RoundedCornerShape(50), clip = false, ambientColor = palette.shadowColor, spotColor = palette.shadowColor)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.surfaceElevated, RoundedCornerShape(50))
+                        .border(0.5.dp, palette.borderSubtle, RoundedCornerShape(50))
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    centerContent()
+                }
+            }
+            TopBarOverflowMenu(
+                backdrop = null,
+                isCurrentRoute = isCurrentRoute,
+                onNewConversation = onNewConversation,
+                onNewChatOnlyConversation = onNewChatOnlyConversation,
+                onOpenTerminal = onOpenTerminal,
+                onOpenBrowser = onOpenBrowser,
+                flat = true,
+            )
+        }
+    }
+}
+
+@Composable
 private fun TopBarOverflowMenu(
     backdrop: Backdrop?,
     isCurrentRoute: Boolean,
@@ -587,6 +675,7 @@ private fun TopBarOverflowMenu(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    flat: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     LaunchedEffect(isCurrentRoute) {
@@ -606,23 +695,49 @@ private fun TopBarOverflowMenu(
     )
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: backdrop
 
-    GlassIconButton(
-        onClick = { showMenu = true },
-        backdrop = backdrop,
-        modifier = Modifier.glassPopupAnchor(
-            anchor = moreAnchor,
-            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-            floating = true,
-        ),
-    ) {
+    val moreIcon: @Composable () -> Unit = {
         Icon(
             imageVector = MiuixIcons.Glass.More,
             modifier = Modifier
-                .size(28.dp)
+                .size(if (flat) 22.dp else 28.dp)
                 .glassPopupAnchorContent(moreAnchor),
             tint = MiuixTheme.colorScheme.onSurface,
             contentDescription = stringResource(R.string.action_more),
         )
+    }
+    if (flat) {
+        val flatPalette = rememberFlatChatPalette()
+        FlatCircleIconButton(
+            onClick = { showMenu = true },
+            modifier = Modifier.glassPopupAnchor(
+                anchor = moreAnchor,
+                cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                floating = true,
+            ),
+            contentDescription = stringResource(R.string.action_more),
+            palette = flatPalette,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Glass.More,
+                modifier = Modifier
+                    .size(22.dp)
+                    .glassPopupAnchorContent(moreAnchor),
+                tint = flatPalette.textPrimary,
+                contentDescription = null,
+            )
+        }
+    } else {
+        GlassIconButton(
+            onClick = { showMenu = true },
+            backdrop = backdrop,
+            modifier = Modifier.glassPopupAnchor(
+                anchor = moreAnchor,
+                cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                floating = true,
+            ),
+        ) {
+            moreIcon()
+        }
     }
 
     if (isCurrentRoute) {
