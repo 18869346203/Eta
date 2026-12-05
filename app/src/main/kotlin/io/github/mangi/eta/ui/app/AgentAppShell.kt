@@ -596,6 +596,7 @@ private fun HomeMiuixTopBar(
         ) {
             Box(
                 modifier = Modifier
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(chipColor, CircleShape),
                 contentAlignment = Alignment.Center,
@@ -624,11 +625,12 @@ private fun HomeMiuixTopBar(
             ) {
                 Box(
                     modifier = Modifier
+                        .height(48.dp)
                         .clip(RoundedCornerShape(50))
                         .background(chipColor, RoundedCornerShape(50))
                         .then(
                             if (hasChatWallpaper) {
-                                Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                                Modifier.padding(horizontal = 16.dp)
                             } else {
                                 Modifier
                             },
@@ -639,6 +641,7 @@ private fun HomeMiuixTopBar(
             }
             Box(
                 modifier = Modifier
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(chipColor, CircleShape),
                 contentAlignment = Alignment.Center,
