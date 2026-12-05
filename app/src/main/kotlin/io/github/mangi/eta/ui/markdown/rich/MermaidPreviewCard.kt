@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.graphics.Color as AndroidColor
+import java.io.ByteArrayInputStream
+import org.json.JSONObject
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
@@ -195,6 +205,48 @@ internal fun MermaidPreviewCard(
                 )
             }
         } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            setBackgroundColor(if (style.isDark) AndroidColor.parseColor("#121212") else AndroidColor.WHITE)
+                            settings.apply {
+                                javaScriptEnabled = true
+                                allowFileAccess = true
+                                @Suppress("DEPRECATION")
+                                allowFileAccessFromFileURLs = true
+                                blockNetworkLoads = true
+                                loadsImagesAutomatically = false
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldInterceptRequest(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): WebResourceResponse? {
+                                    val url = request?.url?.toString().orEmpty()
+                                    if (url.startsWith("file:///android_asset/mermaid/")) return null
+                                    return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                }
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    view?.evaluateJavascript(
+                                        "window.renderMermaid(${JSONObject.quote(spec.code)}, ${style.isDark})",
+                                        null,
+                                    )
+                                }
+                            }
+                            loadUrl("file:///android_asset/mermaid/mermaid_preview.html")
+                        }
+                    },
+                )
+            }
             val previewRows = remember(spec.code) {
                 spec.code.lineSequence()
                     .map { it.trim() }

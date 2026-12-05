@@ -155,6 +155,15 @@ internal object RichBlockParser {
             }
         } else {
             seriesScalarSlices
+        }.ifEmpty {
+            if (dto.labels.isNotEmpty() && dto.values.isNotEmpty()) {
+                dto.labels.zip(dto.values).mapNotNull { (label, value) ->
+                    if (label.isBlank() || !value.isFinite() || value < 0f) null
+                    else ChartDataPoint(label = label, value = value)
+                }
+            } else {
+                emptyList()
+            }
         }
 
         val valid = when (kind) {
@@ -576,6 +585,7 @@ internal object RichBlockParser {
         val categories: List<String> = emptyList(),
         val xAxis: JsonElement? = null,
         val series: List<ChartSeriesDto> = emptyList(),
+        val values: List<Float> = emptyList(),
         val slices: List<ChartSliceDto> = emptyList(),
         val data: List<ChartSliceDto> = emptyList(),
     )
