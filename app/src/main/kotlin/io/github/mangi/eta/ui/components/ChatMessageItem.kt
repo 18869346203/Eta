@@ -1241,16 +1241,38 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                CustomMessageSelection(
-                    explicitSelection = selectionMode,
-                    onCopiedSelection = onCopiedSelection,
-                ) {
-                    StaticMarkdown(
-                        content = message.content,
-                        tone = MarkdownTone.Answer,
-                        parsed = completedDocument,
+                val chartSpec = remember(message.content) { parseChartSpec(message.content) }
+                val mermaidGraph = remember(message.content) { parseMermaidSpec(message.content) }
+                val formSpec = remember(message.content) { parseFormSpec(message.content) }
+                val docSpec = remember(message.content) { parseDocSpec(message.content) }
+                when {
+                    mermaidGraph != null -> RichMermaidBlock(
+                        graph = mermaidGraph,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    chartSpec != null -> RichChartBlock(
+                        spec = chartSpec,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    formSpec != null -> RichFormBlock(
+                        spec = formSpec,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    docSpec != null -> RichDocBlock(
+                        spec = docSpec,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    else -> CustomMessageSelection(
+                        explicitSelection = selectionMode,
+                        onCopiedSelection = onCopiedSelection,
+                    ) {
+                        StaticMarkdown(
+                            content = message.content,
+                            tone = MarkdownTone.Answer,
+                            parsed = completedDocument,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             message.content.isNotBlank() -> {

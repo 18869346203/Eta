@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -553,6 +554,10 @@ private fun AgentChatScaffold(
             )
             // 卡片内正在输入时让位：避免两个可写区域同时在场。
             if (!askEditing) {
+            TaskProgressBar(
+                conversationId = conversationId,
+                isStreaming = isStreaming,
+            )
             AgentChatBottomBar(
                 input = input,
                 isCompacting = isCompacting,
@@ -1136,8 +1141,10 @@ internal fun AgentConversationMessages(
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
+    val density = LocalDensity.current
+    val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
-        Box(modifier = modifier.clipToBounds()) {
+        Box(modifier = modifier.clipToBounds().padding(top = statusBarHeight)) {
             LazyColumn(
                 state = scrollState,
                 verticalArrangement = Arrangement.Top,
@@ -1148,7 +1155,7 @@ internal fun AgentConversationMessages(
                     .nestedScroll(historyPaging.scrollConnection)
                     .overScrollVertical(),
                 contentPadding = PaddingValues(
-                    top = topInset + if (assistantOverlay) 8.dp else 10.dp,
+                    top = (topInset - statusBarHeight).coerceAtLeast(0.dp) + if (assistantOverlay) 8.dp else 10.dp,
                     bottom = bottomInset + 14.dp,
                 ),
                 overscrollEffect = null,
