@@ -515,18 +515,6 @@ private fun HomeMiuixTopBar(
     onOpenBrowser: () -> Unit,
     centerContent: @Composable () -> Unit,
 ) {
-    if (LocalChatShellMode.current == ChatShellMode.FlatMinimal) {
-        FlatHomeTopBar(
-            isCurrentRoute = isCurrentRoute,
-            onOpenConversationPane = onOpenConversationPane,
-            onNewConversation = onNewConversation,
-            onNewChatOnlyConversation = onNewChatOnlyConversation,
-            onOpenTerminal = onOpenTerminal,
-            onOpenBrowser = onOpenBrowser,
-            centerContent = centerContent,
-        )
-        return
-    }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val progressiveSource = miuixProgressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
