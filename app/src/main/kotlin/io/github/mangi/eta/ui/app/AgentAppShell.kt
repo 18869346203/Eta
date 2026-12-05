@@ -637,7 +637,25 @@ private fun HomeMiuixTopBar(
             )
         }
     }
-    barRow()
+    if (hasChatWallpaper) {
+        MiuixTopBarBackdrop(
+            progressiveBackdrop = progressiveSource,
+            backgroundColor = Color.Transparent,
+            fallbackBrush = SolidColor(Color.Transparent),
+            captureModifier = captureModifier,
+        ) {
+            barRow()
+        }
+    } else {
+        MiuixTopBarBackdrop(
+            progressiveBackdrop = progressiveSource,
+            backgroundColor = surfaceColor,
+            fallbackBrush = bandBrush,
+            captureModifier = captureModifier,
+        ) {
+            barRow()
+        }
+    }
 }
 
 @Composable
