@@ -1271,38 +1271,8 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                val chartSpec = remember(message.content) { parseChartSpec(message.content) }
-                val mermaidGraph = remember(message.content) { parseMermaidSpec(message.content) }
-                val formSpec = remember(message.content) { parseFormSpec(message.content) }
-                val docSpec = remember(message.content) { parseDocSpec(message.content) }
-                val gallerySpec = remember(message.content) { parseGallerySpec(message.content) }
-                val taskCardSpec = remember(message.content) { parseTaskCardSpec(message.content) }
-                when {
-                    mermaidGraph != null -> RichMermaidBlock(
-                        graph = mermaidGraph,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    chartSpec != null -> RichChartBlock(
-                        spec = chartSpec,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    gallerySpec != null -> RichGalleryBlock(
-                        spec = gallerySpec,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    formSpec != null -> RichFormBlock(
-                        spec = formSpec,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    docSpec != null -> RichDocBlock(
-                        spec = docSpec,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    taskCardSpec != null -> RichTaskCardBlock(
-                        spec = taskCardSpec,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    else -> CustomMessageSelection(
+                if (message.isStreaming) {
+                    CustomMessageSelection(
                         explicitSelection = selectionMode,
                         onCopiedSelection = onCopiedSelection,
                     ) {
@@ -1313,6 +1283,12 @@ private fun AgentMessageBlock(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                } else {
+                    RichMarkdownContent(
+                        content = message.content,
+                        parsed = completedDocument,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             message.content.isNotBlank() -> {
