@@ -254,6 +254,7 @@ internal fun AgentChatInputBar(
     val textFieldState = LocalCustomComposer.current ?: rememberTextFieldState(initialText = input)
     var inputFocused by remember { mutableStateOf(false) }
     var requestFocusNext by remember { mutableStateOf(false) }
+    var imeWasVisible by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
     val inputExpanded = inputFocused || imeVisible || textFieldState.text.isNotBlank() || isEditingMessage ||
@@ -264,10 +265,14 @@ internal fun AgentChatInputBar(
             requestFocusNext = false
         }
     }
-    LaunchedEffect(imeVisible, inputFocused) {
+    LaunchedEffect(imeVisible) {
         val hasDraft = textFieldState.text.isNotBlank() || isEditingMessage ||
             pendingImages.isNotEmpty() || pendingFileReferences.isNotEmpty() || queuedMessages.isNotEmpty()
-        if (!imeVisible && !hasDraft) {
+        if (imeVisible) {
+            imeWasVisible = true
+        } else if (imeWasVisible && !hasDraft) {
+            // 只在「键盘曾经弹出、随后被收起」时回落，避免刚点开、IME 还没起来就被误判收起。
+            imeWasVisible = false
             focusManager.clearFocus()
             inputFocused = false
         }

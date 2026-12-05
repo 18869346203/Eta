@@ -573,12 +573,7 @@ private fun HomeMiuixTopBar(
         Modifier
     }
 
-    MiuixTopBarBackdrop(
-        progressiveBackdrop = progressiveSource,
-        backgroundColor = surfaceColor,
-        fallbackBrush = bandBrush,
-        captureModifier = captureModifier,
-    ) {
+    val barRow: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -620,6 +615,18 @@ private fun HomeMiuixTopBar(
                 onOpenBrowser = onOpenBrowser,
             )
         }
+    }
+    if (LocalAppearanceSettings.current.chatBackground.type == ChatBackgroundType.NONE) {
+        MiuixTopBarBackdrop(
+            progressiveBackdrop = progressiveSource,
+            backgroundColor = surfaceColor,
+            fallbackBrush = bandBrush,
+            captureModifier = captureModifier,
+        ) {
+            barRow()
+        }
+    } else {
+        barRow()
     }
 }
 
