@@ -594,28 +594,16 @@ private fun HomeMiuixTopBar(
                 .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(chipColor, CircleShape),
-                contentAlignment = Alignment.Center,
+            GlassIconButton(
+                onClick = onOpenConversationPane,
+                backdrop = buttonBackdrop,
             ) {
-                GlassIconButton(
-                    onClick = onOpenConversationPane,
-                    backdrop = buttonBackdrop,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Glass.Sidebar,
-                        modifier = Modifier.size(28.dp),
-                        tint = if (hasChatWallpaper) {
-                            if (chipIsDark) Color.White else Color(0xFF1B1B1E)
-                        } else {
-                            MiuixTheme.colorScheme.onSurface
-                        },
-                        contentDescription = stringResource(R.string.action_conversation_history),
-                    )
-                }
+                Icon(
+                    imageVector = MiuixIcons.Glass.Sidebar,
+                    modifier = Modifier.size(28.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    contentDescription = stringResource(R.string.action_conversation_history),
+                )
             }
             Box(
                 modifier = Modifier
@@ -639,22 +627,14 @@ private fun HomeMiuixTopBar(
                     centerContent()
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(chipColor, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                TopBarOverflowMenu(
-                    backdrop = buttonBackdrop,
-                    isCurrentRoute = isCurrentRoute,
-                    onNewConversation = onNewConversation,
-                    onNewChatOnlyConversation = onNewChatOnlyConversation,
-                    onOpenTerminal = onOpenTerminal,
-                    onOpenBrowser = onOpenBrowser,
-                )
-            }
+            TopBarOverflowMenu(
+                backdrop = buttonBackdrop,
+                isCurrentRoute = isCurrentRoute,
+                onNewConversation = onNewConversation,
+                onNewChatOnlyConversation = onNewChatOnlyConversation,
+                onOpenTerminal = onOpenTerminal,
+                onOpenBrowser = onOpenBrowser,
+            )
         }
     }
     MiuixTopBarBackdrop(
