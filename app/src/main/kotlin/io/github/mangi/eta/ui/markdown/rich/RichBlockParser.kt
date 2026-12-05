@@ -264,8 +264,9 @@ internal object RichBlockParser {
         }
 
     fun parseTaskStatus(rawBody: String): TaskStatusSpec? {
-        val dto = runCatching { json.decodeFromString<TaskStatusPayloadDto>(rawBody.trim()) }.getOrNull()
-            ?: return null
+        val trimmedBody = rawBody.trim()
+        val dto = runCatching { json.decodeFromString<TaskStatusPayloadDto>(trimmedBody) }.getOrNull()
+            ?: return parseTaskStatusTree(trimmedBody)
         val title = (dto.title ?: dto.name ?: dto.task)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val rawSteps = listOf(dto.steps, dto.tasks, dto.items, dto.subtasks, dto.stages)
             .firstOrNull { it.isNotEmpty() }
@@ -294,14 +295,63 @@ internal object RichBlockParser {
         )
     }
 
-    private fun parseTaskState(raw: String?, fallback: TaskStepState): TaskStepState =
-        when (raw?.trim()?.lowercase()) {
+    private fun parseTaskStatusTree(raw: String): TaskStatusSpec? {
+        val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
+        fun str(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+            (root[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        val title = str("title", "name", "task") ?: return null
+        val stepsArray = listOf("steps", "tasks", "items", "subtasks", "stages")
+            .firstNotNullOfOrNull { key -> root[key] as? JsonArray }
+            .orEmpty()
+        val steps = stepsArray.mapNotNull { elem ->
+            when (elem) {
+                is JsonPrimitive -> elem.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    TaskStepSpec(title = it, detail = null, state = TaskStepState.Pending)
+                }
+                is JsonObject -> {
+                    fun field(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+                        (elem[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                    }
+                    val stepTitle = field("title", "name", "label") ?: return@mapNotNull null
+                    TaskStepSpec(
+                        title = stepTitle,
+                        detail = field("detail", "description"),
+                        state = parseTaskState(field("state", "status"), TaskStepState.Pending),
+                    )
+                }
+                else -> null
+            }
+        }
+        val status = parseTaskState(str("status", "state"), TaskStepState.Running)
+        val progress = (root["progress"] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()
+            ?.let { if (it > 1f && it <= 100f) it / 100f else it }
+            ?.coerceIn(0f, 1f)
+        return TaskStatusSpec(
+            title = title,
+            summary = str("summary", "description"),
+            status = status,
+            progress = progress,
+            steps = steps,
+        )
+    }
+
+    private fun parseTaskState(raw: String?, fallback: TaskStepState): TaskStepState {
+        val text = raw?.trim()?.lowercase().orEmpty()
+        return when {
+            text.contains("完成") || text.contains("completed") || text.contains("done") -> TaskStepState.Completed
+            text.contains("失败") || text.contains("failed") || text.contains("error") -> TaskStepState.Failed
+            text.contains("进行") || text.contains("running") || text.contains("progress") -> TaskStepState.Running
+            text.contains("待") || text.contains("pending") -> TaskStepState.Pending
+            else -> when (text) {
             "pending", "queued", "todo", "waiting" -> TaskStepState.Pending
             "running", "in_progress", "active", "working" -> TaskStepState.Running
             "completed", "done", "success", "succeeded", "finished" -> TaskStepState.Completed
             "failed", "error", "cancelled", "canceled" -> TaskStepState.Failed
-            else -> fallback
+                else -> fallback
+            }
         }
+    }
 
     fun parseInteractiveUi(rawBody: String): InteractiveUiSpec? {
         val dto = runCatching { json.decodeFromString<InteractiveUiPayloadDto>(rawBody.trim()) }.getOrNull()
@@ -315,9 +365,14 @@ internal object RichBlockParser {
                 ?: return@mapIndexedNotNull null
             val id = item.id?.trim()?.takeIf { it.isNotEmpty() } ?: "field_${index + 1}"
             val options = parseUiOptions(item.options ?: item.choices)
+            val resolvedOptions = if (options.isEmpty() && kind == UiControlKind.Checkbox) {
+                listOf(UiOptionSpec(value = "true", label = "已选择"))
+            } else {
+                options
+            }
             when (kind) {
                 UiControlKind.Radio, UiControlKind.Checkbox, UiControlKind.Segmented ->
-                    if (options.isEmpty()) return@mapIndexedNotNull null
+                    if (resolvedOptions.isEmpty()) return@mapIndexedNotNull null
                 UiControlKind.Slider, UiControlKind.TextInput -> Unit
             }
             val safeMin = item.min.takeIf { it.isFinite() } ?: 0f
@@ -329,7 +384,7 @@ internal object RichBlockParser {
                 label = label,
                 description = item.description?.trim()?.takeIf { it.isNotEmpty() },
                 required = item.required,
-                options = options,
+                options = resolvedOptions,
                 defaultValue = item.defaultValue?.trim()?.takeIf { it.isNotEmpty() },
                 defaultValues = item.defaultValues.map { it.trim() }.filter { it.isNotEmpty() },
                 min = safeMin,

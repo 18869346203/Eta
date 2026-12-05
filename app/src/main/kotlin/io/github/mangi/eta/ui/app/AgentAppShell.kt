@@ -222,17 +222,27 @@ internal fun AgentAppShell(
                                         modifier = Modifier.weight(1f),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (homeModelPickerState != null) {
-                                            AgentTopBarChatHeader(
-                                                conversationTitle = homeTitle,
-                                                character = homeCharacter,
-                                                state = homeModelPickerState,
-                                                isStreaming = isHomeStreaming,
-                                                onModelSelected = onHomeModelSelected,
-                                                onOpenCharacter = onOpenCharacter,
-                                            )
-                                        } else {
-                                            CouiText(titleForRoute(currentRoute), maxLines = 1)
+                                        Box(
+                                            modifier = Modifier
+                                                .height(40.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(colors.card, RoundedCornerShape(50))
+                                                .border(0.5.dp, colors.divider.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                                .padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (homeModelPickerState != null) {
+                                                AgentTopBarChatHeader(
+                                                    conversationTitle = homeTitle,
+                                                    character = homeCharacter,
+                                                    state = homeModelPickerState,
+                                                    isStreaming = isHomeStreaming,
+                                                    onModelSelected = onHomeModelSelected,
+                                                    onOpenCharacter = onOpenCharacter,
+                                                )
+                                            } else {
+                                                CouiText(titleForRoute(currentRoute), maxLines = 1)
+                                            }
                                         }
                                     }
                                     CouiTopBarOverflowMenu(
