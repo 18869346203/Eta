@@ -124,9 +124,6 @@ import io.github.mangi.eta.ui.model.TokenUsageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
-import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
-import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
-import io.github.mangi.eta.ui.components.chat.LiveTaskProgressBar
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.model.branchMessageOutline
@@ -491,9 +488,6 @@ private fun AgentChatScaffold(
     chatOnly: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    val activeTaskSnapshot = remember(visibleMessages, isStreaming) {
-        if (!isStreaming) null else extractCurrentTurnTaskListSnapshot(visibleMessages)
-    }
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     // 轮次把手的数据源：空会话时为空列表，用于决定是否渲染插槽。
     val turnHandleTurns = remember(visibleMessages, allTurns) {
@@ -560,14 +554,10 @@ private fun AgentChatScaffold(
             )
             // 卡片内正在输入时让位：避免两个可写区域同时在场。
             if (!askEditing) {
-            activeTaskSnapshot?.let { snapshot ->
-                LiveTaskProgressBar(
-                    snapshot = snapshot,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
-                )
-            }
+            TaskProgressBar(
+                conversationId = conversationId,
+                isStreaming = isStreaming,
+            )
             AgentChatBottomBar(
                 input = input,
                 isCompacting = isCompacting,
@@ -1864,14 +1854,3 @@ private data class SuggestionItem(
 /** 翻页所需的最小水平位移：与侧栏手势同档，必须长距离滑动才切页。 */
 private val PAGE_SWIPE_THRESHOLD_DP = 110.dp
 
-private fun extractCurrentTurnTaskListSnapshot(
-    messages: List<AgentChatMessageUi>,
-): TaskListSnapshot? {
-    val lastUserIndex = messages.indexOfLast { it is UserMessageUi }
-    for (i in messages.lastIndex downTo (lastUserIndex + 1).coerceAtLeast(0)) {
-        val tool = messages[i] as? ToolActivityMessageUi ?: continue
-        if (tool.toolName != AgentTaskListToolCatalog.TOOL_NAME) continue
-        TaskListSnapshot.decode(tool.command)?.let { return it }
-    }
-    return null
-}
