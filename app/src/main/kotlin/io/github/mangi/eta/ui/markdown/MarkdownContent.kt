@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.markdown
 
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,7 +55,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -75,6 +73,15 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.StatusWarning
+import io.github.mangi.eta.ui.markdown.rich.ChartKind
+import io.github.mangi.eta.ui.markdown.rich.EtaBarChart
+import io.github.mangi.eta.ui.markdown.rich.EtaDocumentCard
+import io.github.mangi.eta.ui.markdown.rich.EtaDonutChart
+import io.github.mangi.eta.ui.markdown.rich.EtaImageGridCard
+import io.github.mangi.eta.ui.markdown.rich.EtaInteractiveUiCard
+import io.github.mangi.eta.ui.markdown.rich.EtaLineChart
+import io.github.mangi.eta.ui.markdown.rich.EtaTaskStatusCard
+import io.github.mangi.eta.ui.markdown.rich.MermaidPreviewCard
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -83,8 +90,6 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
-import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 
 /**
  * 绘制一份已解析的 [MarkdownDocument]。
@@ -232,6 +237,77 @@ private fun MarkdownBlockView(block: MarkdownBlock, scope: MarkdownRenderScope) 
                 .height(0.5.dp)
                 .background(scope.style.ruleColor),
         )
+        is MarkdownMermaid -> DisableSelection {
+            MermaidPreviewCard(
+                spec = block.spec,
+                style = scope.style,
+                isStreamingOpen = block.isStreamingOpen,
+            )
+        }
+        is MarkdownChart -> DisableSelection {
+            when (block.spec.kind) {
+                ChartKind.Bar -> EtaBarChart(spec = block.spec, style = scope.style)
+                ChartKind.Line -> EtaLineChart(spec = block.spec, style = scope.style)
+                ChartKind.Donut -> EtaDonutChart(spec = block.spec, style = scope.style)
+            }
+        }
+        is MarkdownImageGrid -> DisableSelection {
+            EtaImageGridCard(spec = block.spec, style = scope.style)
+        }
+        is MarkdownTaskCard -> DisableSelection {
+            EtaTaskStatusCard(spec = block.spec, style = scope.style)
+        }
+        is MarkdownRichPlaceholder -> DisableSelection {
+            MarkdownRichPlaceholderCard(block = block, style = scope.style)
+        }
+        is MarkdownInteractiveUi -> DisableSelection {
+            EtaInteractiveUiCard(
+                spec = block.spec,
+                blockOffset = block.offset,
+                style = scope.style,
+            )
+        }
+        is MarkdownDocumentCard -> DisableSelection {
+            EtaDocumentCard(
+                spec = block.spec,
+                blockOffset = block.offset,
+                style = scope.style,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MarkdownRichPlaceholderCard(
+    block: MarkdownRichPlaceholder,
+    style: MarkdownStyle,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .squircleSurface(color = style.codeBackground, cornerRadius = 14.dp)
+            .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.rich_placeholder_generating, block.kindLabel),
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = style.secondaryColor,
+        )
+        val preview = block.rawPreview.trim()
+        if (preview.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = preview,
+                style = style.code.copy(fontSize = 11.5.sp, lineHeight = 17.sp),
+                color = style.secondaryColor,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -256,58 +332,14 @@ private fun MarkdownText(
         )
     }
     val reveal = scope.reveal
-    // 行内代码形态的绝对路径做成可点击：点名 MT 管理器 / 系统打开。
-    // miuix 的 Text 不支持 LinkInteractionListener，所以用 pointerInput + 命中位置判断。
-    val context = LocalContext.current
-    val pathRanges = remember(block.text) {
-        PATH_PATTERN.findAll(block.text.text).mapNotNull { match ->
-            val range = match.range
-            MarkdownPathLinks.resolve(block.text.text.substring(range))?.let { range }
-        }.toList()
-    }
-    // 高亮：蓝色 + 下划线，和正文区分（原有行内代码底色等样式保留）。
-    val pathLinkColor = MiuixTheme.colorScheme.primary
-    val displayText = remember(block.text, pathRanges, pathLinkColor) {
-        if (pathRanges.isEmpty()) {
-            block.text
-        } else {
-            androidx.compose.ui.text.AnnotatedString.Builder(block.text).apply {
-                pathRanges.forEach { range ->
-                    addStyle(
-                        androidx.compose.ui.text.SpanStyle(
-                            color = pathLinkColor,
-                            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-                        ),
-                        range.first,
-                        range.last + 1,
-                    )
-                }
-            }.toAnnotatedString()
-        }
-    }
-    var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    val pathTapModifier = if (pathRanges.isEmpty()) {
-        Modifier
-    } else {
-        Modifier.pointerInput(pathRanges) {
-            detectTapGestures { position ->
-                val layout = textLayout ?: return@detectTapGestures
-                val offset = layout.getOffsetForPosition(position)
-                pathRanges.firstOrNull { offset in it }?.let { range ->
-                    MarkdownPathLinks.open(context, block.text.text.substring(range).trim())
-                }
-            }
-        }
-    }
     // 空单元格没有可显现的文字，也不占用显现协调器的 key。
     if (reveal == null || block.text.isEmpty()) {
         Text(
-            text = displayText,
+            text = block.text,
             style = style,
             softWrap = softWrap,
             inlineContent = inlineContent,
-            modifier = modifier.then(pathTapModifier),
-            onTextLayout = { textLayout = it },
+            modifier = modifier,
         )
         return
     }
@@ -322,15 +354,12 @@ private fun MarkdownText(
     // 显现裁剪按字素边界逐帧变化，关闭像素对齐可避免裁剪边缘抖动。
     val animatedStyle = remember(style) { style.copy(textMotion = TextMotion.Animated) }
     Text(
-        text = displayText,
+        text = block.text,
         style = animatedStyle,
         softWrap = softWrap,
         inlineContent = inlineContent,
-        modifier = modifier.smoothTextReveal(revealState).then(pathTapModifier),
-        onTextLayout = { layout ->
-            textLayout = layout
-            revealState.onTextLayout(displayText.text, layout, atomicSpans)
-        },
+        modifier = modifier.smoothTextReveal(revealState),
+        onTextLayout = { layout -> revealState.onTextLayout(block.text.text, layout, atomicSpans) },
     )
 }
 
@@ -374,13 +403,10 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .background(style.subtleBorderColor),
         )
         // 代码不折行，长行横向滚动，保留缩进与对齐。
-        val codeScrollLock = LocalHorizontalScrollLock.current
-        val codeScrollState = rememberScrollState()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .blockHorizontalPageSwipe(codeScrollLock)
-                .horizontalScroll(codeScrollState)
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             MarkdownText(block, style.code, scope, softWrap = false)
@@ -725,13 +751,10 @@ private fun MarkdownTableBlock(block: MarkdownTable, scope: MarkdownRenderScope)
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val availableWidth = constraints.maxWidth
-        val tableScrollLock = LocalHorizontalScrollLock.current
-        val tableScrollState = rememberScrollState()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .blockHorizontalPageSwipe(tableScrollLock)
-                .horizontalScroll(tableScrollState),
+                .horizontalScroll(rememberScrollState()),
         ) {
             Layout(
                 modifier = Modifier
@@ -831,6 +854,3 @@ private val MarkdownColumnAlign.textAlign: TextAlign
 
 private val TableMinColumnWidth = 72.dp
 private val TableMaxColumnWidth = 260.dp
-
-/** 匹配行内代码形态的绝对路径（常见可打开扩展名），再由 MarkdownPathLinks.resolve 校验存在性。 */
-private val PATH_PATTERN = Regex("""/[^\s`<>"]+\.(?:apk|zip|pdf|png|jpg|jpeg|webp|gif|bmp|heic|txt|log|json|xml|csv|ini|conf|md|kt|java|py|sh|js|ts|css|html|yml|yaml|mp4|mkv|webm|mp3|m4a|wav|ogg|flac)\b""", RegexOption.IGNORE_CASE)

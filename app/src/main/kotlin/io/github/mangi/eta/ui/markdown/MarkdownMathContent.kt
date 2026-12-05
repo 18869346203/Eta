@@ -53,8 +53,6 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
-import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 
 @Immutable
 internal data class InlineMathBoxMetrics(
@@ -233,7 +231,6 @@ internal fun rememberInlineMathContentMap(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
                                     .mathHorizontalOverflowFade(inlineScroll)
                                     .horizontalScroll(inlineScroll),
                             ) {
@@ -294,7 +291,6 @@ internal fun MarkdownDisplayMathBlock(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
                 .mathHorizontalOverflowFade(scrollState)
                 .horizontalScroll(scrollState)
                 .padding(vertical = 2.dp),
@@ -372,7 +368,6 @@ internal fun MarkdownDisplayMathBlock(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
             .mathHorizontalOverflowFade(scrollState)
             .horizontalScroll(scrollState)
             .padding(horizontal = 8.dp, vertical = 4.dp),

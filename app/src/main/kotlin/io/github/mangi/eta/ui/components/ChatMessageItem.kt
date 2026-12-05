@@ -1271,21 +1271,13 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                if (message.isStreaming) {
-                    CustomMessageSelection(
-                        explicitSelection = selectionMode,
-                        onCopiedSelection = onCopiedSelection,
-                    ) {
-                        StaticMarkdown(
-                            content = message.content,
-                            tone = MarkdownTone.Answer,
-                            parsed = completedDocument,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else {
-                    RichMarkdownContent(
+                CustomMessageSelection(
+                    explicitSelection = selectionMode,
+                    onCopiedSelection = onCopiedSelection,
+                ) {
+                    StaticMarkdown(
                         content = message.content,
+                        tone = MarkdownTone.Answer,
                         parsed = completedDocument,
                         modifier = Modifier.fillMaxWidth(),
                     )
