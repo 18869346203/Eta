@@ -1923,10 +1923,4 @@
   <string name="msg_action_save_skill">保存技能</string>
   <string name="msg_action_continue_new_chat">在新对话中继续</string>
   <string name="msg_action_edit">编辑</string>
-    <string name="task_list_archived_summary">任务清单 · %1$d/%2$d</string>
-    <string name="task_list_collapse">收起</string>
-    <string name="task_list_expand">展开</string>
-    <string name="task_list_progress_running">%1$d/%2$d · %3$s</string>
-    <string name="task_list_progress_completed">已完成 %1$d/%2$d</string>
-    <string name="task_list_progress_paused">已暂停 %1$d/%2$d · %3$s</string>
 </resources>
