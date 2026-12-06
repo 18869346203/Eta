@@ -409,57 +409,57 @@ internal fun PendingFileReferenceStrip(
     onRemoveReference: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 这里用 Row + horizontalScroll，而不是 LazyRow：
-    // 这条胶囊栏挂在 AnimatedVisibility(expandVertically) 里，LazyRow 在这种「按内容高度展开」的
-    // 测量路径下拿不到可滚动的横向约束，表现为一屏塞满之后怎么拖都不动。
-    // Row 的滚动容器只依赖自身测量宽度，不受父级动画影响。
-    val scrollState = rememberScrollState()
+    // LazyRow：自带 fling 与像素级跟手，是 Compose 里最顺手的横向列表实现。
+    // 之前「拖不动」的原因不在 LazyRow 本身，而是它被塞在 AnimatedVisibility(expandVertically) 里，
+    // 现在由调用方直接按条件渲染（见 AgentChatInputBar），这里保持纯列表。
+    val listState = rememberLazyListState()
+    var previousCount by remember { mutableIntStateOf(references.size) }
     LaunchedEffect(references.size) {
-        if (references.isNotEmpty()) {
-            // 等一帧让新胶囊完成测量，maxValue 才是最终宽度
-            withFrameNanos { }
-            // 用 scrollTo 而不是 animateScrollTo：动画版会在用户刚上手拖动时继续跑，
-            // 两个 scroll 指令互相打架，手感就是「不跟手」。
-            if (!scrollState.isScrollInProgress) {
-                scrollState.scrollTo(scrollState.maxValue)
-            }
+        if (references.size > previousCount && references.isNotEmpty() && !listState.isScrollInProgress) {
+            // 瞬时定位，不要 animateScrollToItem：动画会和用户上手拖动抢滚动位置
+            listState.scrollToItem(references.lastIndex)
         }
+        previousCount = references.size
     }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState),
-        verticalAlignment = Alignment.CenterVertically,
+    LazyRow(
+        state = listState,
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        references.forEach { pending ->
-            key(pending.id) {
-                PendingFileReferenceChip(
-                    pending = pending,
-                    onRemoveReference = onRemoveReference,
-                )
-            }
+        items(
+            items = references,
+            key = { it.id },
+        ) { pending ->
+            PendingFileReferenceChip(
+                pending = pending,
+                onRemoveReference = onRemoveReference,
+            )
         }
     }
 }
 
-/** 单颗待发送文件胶囊；与横向滚动条解耦，保证列表滚动时不会重建。 */
+/** 单颗待发送文件胶囊：外观与其余附件胶囊一致。 */
 @Composable
 private fun PendingFileReferenceChip(
     pending: PendingFileReferenceUi,
     onRemoveReference: (String) -> Unit,
 ) {
     val reference = pending.reference
-    // 滚动期间要便宜：用普通圆角 + 纯色底，不再走 squircle 着色器（每个胶囊一次 shader 绘制，
-    // 一屏 5 个就是 5 次，横向拖动必掉帧）；入场动效也去掉，它是 composed{} + Animatable，逐项开销大。
-    val chipShape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
+            .attachmentItemEntrance()
             .height(42.dp)
             .widthIn(max = 250.dp)
-            .clip(chipShape)
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh, chipShape)
-            .border(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.5f), chipShape)
+            .squircleSurface(
+                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                cornerRadius = 12.dp,
+            )
+            .squircleBorder(
+                width = 0.5.dp,
+                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                cornerRadius = 12.dp,
+            )
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

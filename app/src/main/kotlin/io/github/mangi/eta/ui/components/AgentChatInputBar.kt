@@ -331,23 +331,10 @@ internal fun AgentChatInputBar(
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }
-        AnimatedVisibility(
-            visible = pendingFileReferences.isNotEmpty(),
-            enter = fadeIn(tween(180)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(120)) + shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                shrinkTowards = Alignment.Bottom,
-            ),
-        ) {
+        // 不用 AnimatedVisibility 包这排胶囊：它的 expandVertically 是「按内容高度测量」，
+        // 在这条路径下 LazyRow 拿不到可滚动的横向约束，多文件时拖不动。
+        // 直接按条件渲染，把高度动画让给下面输入框自身的布局。
+        if (pendingFileReferences.isNotEmpty()) {
             PendingFileReferenceStrip(
                 references = pendingFileReferences,
                 onRemoveReference = onRemoveFileReference,
