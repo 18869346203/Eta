@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -423,7 +424,11 @@ internal fun PendingFileReferenceStrip(
     }
     LazyRow(
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            // 按住这排胶囊就先占住横向手势，翻页侧（PointerEventPass.Initial 里 consume）
+            // 每帧检查这个 lock 就会退出，不会和列表滚动抢。
+            .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -452,7 +457,11 @@ private fun PendingFileReferenceChip(
             .height(42.dp)
             .widthIn(max = 250.dp)
             .squircleSurface(
-                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                // 主题里的 surfaceContainerHigh 带透明度，垫在消息流上方会透出背后的正文，
+                // 看着就是「文件看不清」。这里把它合成到不透明的 surface 上，色相不变、只是不再透明。
+                color = MiuixTheme.colorScheme.surfaceContainerHigh.compositeOver(
+                    MiuixTheme.colorScheme.surface,
+                ),
                 cornerRadius = 12.dp,
             )
             .squircleBorder(
