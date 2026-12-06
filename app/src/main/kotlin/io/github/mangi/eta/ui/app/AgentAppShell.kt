@@ -109,7 +109,9 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassSurface
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
@@ -583,19 +585,23 @@ private fun HomeMiuixTopBar(
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                // 中间胶囊必须是玻璃，不是「半透明底色 + 描边」：
+                // 两侧是 GlassIconButton（真玻璃面板），胶囊若用 surfaceContainerHigh 打底，
+                // 材质、模糊与边缘光就对不上，一眼能看出是两块不同的东西。
+                val capsuleShape = RoundedCornerShape(50)
+                val capsuleGlass = glassSurface(
+                    backdrop = buttonBackdrop,
+                    visuals = GlassPopupDefaults.visuals(
+                        material = GlassTopAppBarDefaults.buttonMaterial(),
+                        stroke = GlassTopAppBarDefaults.buttonStroke(),
+                        containerColor = GlassTopAppBarDefaults.buttonFill(),
+                    ),
+                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                )
                 Box(
                     modifier = Modifier
                         .height(GlassTopAppBarDefaults.ButtonSize)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                            RoundedCornerShape(50),
-                        )
-                        .border(
-                            0.5.dp,
-                            MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            RoundedCornerShape(50),
-                        )
+                        .then(capsuleGlass(capsuleShape))
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
