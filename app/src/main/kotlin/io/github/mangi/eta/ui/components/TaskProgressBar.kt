@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +52,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -65,7 +68,13 @@ internal fun TaskProgressBar(
     modifier: Modifier = Modifier,
 ) {
     val all by AgentTaskListStore.all.collectAsState()
-    val tasks = (all[conversationId] ?: all[""] ?: all.values.singleOrNull()).orEmpty()
+    // 只认本会话；不再回落到「唯一一份清单」，否则切会话时会看到上一条会话的残留清单。
+    val storeKey = when {
+        all.containsKey(conversationId) -> conversationId
+        all.containsKey("") -> ""
+        else -> null
+    }
+    val tasks = storeKey?.let { all[it] }.orEmpty()
     if (tasks.isEmpty()) return
     val completed = tasks.count { it.status == AgentTaskStatus.COMPLETED }
     val total = tasks.size
@@ -74,6 +83,26 @@ internal fun TaskProgressBar(
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
     val allDone = total > 0 && completed == total
     var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var dismissed by rememberSaveable(conversationId) { mutableStateOf(false) }
+    // 全部完成就收工：停 4 秒让人看清结果后自动消失；展开着读的时候不打扰。
+    LaunchedEffect(allDone, expanded, tasks.size) {
+        if (allDone && !expanded) {
+            delay(4_000)
+            dismissed = true
+        } else if (!allDone) {
+            dismissed = false
+        }
+    }
+    LaunchedEffect(dismissed) {
+        if (dismissed) {
+            delay(220)
+            storeKey?.let { AgentTaskListStore.clear(it) }
+        }
+    }
+    if (dismissed) {
+        // 淡出后彻底移除，避免占着底部高度
+        return
+    }
     val arrow by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -136,7 +165,21 @@ internal fun TaskProgressBar(
                         .background(progressColor),
                 )
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .clickable { dismissed = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.task_list_dismiss),
+                    modifier = Modifier.size(13.dp),
+                    tint = colors.onSurfaceVariantSummary,
+                )
+            }
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowUp,
                 contentDescription = stringResource(if (expanded) R.string.task_list_collapse else R.string.task_list_expand),
