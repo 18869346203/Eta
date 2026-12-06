@@ -418,7 +418,11 @@ internal fun PendingFileReferenceStrip(
         if (references.isNotEmpty()) {
             // 等一帧让新胶囊完成测量，maxValue 才是最终宽度
             withFrameNanos { }
-            scrollState.animateScrollTo(scrollState.maxValue)
+            // 用 scrollTo 而不是 animateScrollTo：动画版会在用户刚上手拖动时继续跑，
+            // 两个 scroll 指令互相打架，手感就是「不跟手」。
+            if (!scrollState.isScrollInProgress) {
+                scrollState.scrollTo(scrollState.maxValue)
+            }
         }
     }
     Row(
