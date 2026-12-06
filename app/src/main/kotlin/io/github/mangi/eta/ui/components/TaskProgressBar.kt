@@ -52,7 +52,6 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
-import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,20 +83,10 @@ internal fun TaskProgressBar(
     val allDone = total > 0 && completed == total
     var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
     var dismissed by rememberSaveable(conversationId) { mutableStateOf(false) }
-    // 全部完成就收工：停 4 秒让人看清结果后自动消失；展开着读的时候不打扰。
-    LaunchedEffect(allDone, expanded, tasks.size) {
-        if (allDone && !expanded) {
-            delay(4_000)
-            dismissed = true
-        } else if (!allDone) {
-            dismissed = false
-        }
-    }
-    LaunchedEffect(dismissed) {
-        if (dismissed) {
-            delay(220)
-            storeKey?.let { AgentTaskListStore.clear(it) }
-        }
+    // 完成任务后不再自动消失：清单常驻在输入栏上方，随时能展开回看历史步骤；
+    // 只有用户点 ✕ 才收起，且只收本屏，store 不清，切回会话还能再看到。
+    LaunchedEffect(allDone, tasks.size) {
+        if (!allDone) dismissed = false
     }
     if (dismissed) {
         // 淡出后彻底移除，避免占着底部高度

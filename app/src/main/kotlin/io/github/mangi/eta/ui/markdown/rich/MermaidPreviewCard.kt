@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
@@ -211,19 +210,27 @@ internal fun MermaidPreviewCard(
                 )
             }
         } else {
-            // COUI 主题下聊天流整体被 layerBackdrop 捕获，WebView 的自绘表面每帧重绘都会露出底色，
-            // 表现为持续闪动。改成「渲染完成即截图，之后只显示静态位图」：
-            // WebView 退化成 alpha=0 的隐形渲染器，画面上只剩一张不会再变的 Bitmap。
+            // —— COUI 下「闪动」的根因不是撕裂，而是渲染表面每帧重绘 ——
+            // 聊天流整体套了 Modifier.layerBackdrop(...)，被捕获进图形层；贴在里面的 WebView
+            // 自带渲染表面，每帧失效都会让整层重新捕获一次，肉眼就是持续闪。
+            // 做法：WebView 只当一次性离屏渲染器 —— JS 渲染完成回调 → 抓成 Bitmap →
+            // 立刻把 AndroidView 从组合里摘掉（连 View 一起销毁），画面只剩一张静态位图。
             val backgroundArgb = if (style.isDark) {
                 AndroidColor.parseColor("#121212")
             } else {
                 AndroidColor.WHITE
             }
             var snapshot by remember(spec.code, style.isDark) { mutableStateOf<Bitmap?>(null) }
+            // 看门狗：4.2 秒还抓不到就摘掉渲染器——宁可这张卡没有图，也不能一直闪
+            var gaveUp by remember(spec.code, style.isDark) { mutableStateOf(false) }
+            LaunchedEffect(spec.code, style.isDark) {
+                delay(4_200L)
+                if (snapshot == null) gaveUp = true
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp),
+                    .height(if (snapshot == null && gaveUp) 0.dp else 220.dp),
             ) {
                 snapshot?.let { bitmap ->
                     Image(
@@ -233,54 +240,73 @@ internal fun MermaidPreviewCard(
                         contentScale = ContentScale.Fit,
                     )
                 }
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = if (snapshot == null) 1f else 0f },
-                    factory = { context ->
-                        WebView(context).apply {
-                            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                            setBackgroundColor(backgroundArgb)
-                            settings.apply {
-                                javaScriptEnabled = true
-                                allowFileAccess = true
-                                @Suppress("DEPRECATION")
-                                allowFileAccessFromFileURLs = true
-                                blockNetworkLoads = true
-                                loadsImagesAutomatically = false
-                                useWideViewPort = true
-                                loadWithOverviewMode = true
-                            }
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(
-                                    view: WebView?,
-                                    request: WebResourceRequest?,
-                                ): WebResourceResponse? {
-                                    val url = request?.url?.toString().orEmpty()
-                                    if (url.startsWith("file:///android_asset/mermaid/")) return null
-                                    return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
-                                }
-
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    view?.evaluateJavascript(
-                                        "window.renderMermaid(${JSONObject.quote(spec.code)}, ${style.isDark})",
-                                        null,
-                                    )
-                                    val target = view ?: return
-                                    // mermaid 渲染是异步的，按几个时间点各抓一次，抓到有内容的就定格
-                                    listOf(280L, 700L, 1500L).forEach { wait ->
-                                        target.postDelayed({
+                if (snapshot == null && !gaveUp) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            WebView(context).apply {
+                                fun captureAt(waits: List<Long>) {
+                                    waits.forEach { wait ->
+                                        postDelayed({
                                             if (snapshot == null) {
-                                                captureWebView(target, backgroundArgb)?.let { snapshot = it }
+                                                captureWebView(this, backgroundArgb)?.let { snapshot = it }
                                             }
                                         }, wait)
                                     }
                                 }
+                                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                setBackgroundColor(backgroundArgb)
+                                settings.apply {
+                                    javaScriptEnabled = true
+                                    allowFileAccess = true
+                                    @Suppress("DEPRECATION")
+                                    allowFileAccessFromFileURLs = true
+                                    blockNetworkLoads = true
+                                    loadsImagesAutomatically = false
+                                    useWideViewPort = true
+                                    loadWithOverviewMode = true
+                                }
+                                val self = this
+                                addJavascriptInterface(
+                                    object {
+                                        @android.webkit.JavascriptInterface
+                                        fun onRendered(ok: Boolean) {
+                                            self.post { captureAt(listOf(60L, 220L, 600L, 1_400L)) }
+                                        }
+                                    },
+                                    "EtaMermaidHost",
+                                )
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                    ): WebResourceResponse? {
+                                        val url = request?.url?.toString().orEmpty()
+                                        if (url.startsWith("file:///android_asset/mermaid/")) return null
+                                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        view?.evaluateJavascript(
+                                            "window.renderMermaid(${JSONObject.quote(spec.code)}, ${style.isDark})",
+                                            null,
+                                        )
+                                        // 兜底：万一 JS 桥没回调（渲染报错等），自己按时间点再抓几次
+                                        val target = view ?: return
+                                        listOf(500L, 1_100L, 2_000L, 3_200L).forEach { wait ->
+                                            target.postDelayed({
+                                                if (snapshot == null) {
+                                                    captureWebView(target, backgroundArgb)?.let { snapshot = it }
+                                                }
+                                            }, wait)
+                                        }
+                                    }
+                                }
+                                loadUrl("file:///android_asset/mermaid/mermaid_preview.html")
                             }
-                            loadUrl("file:///android_asset/mermaid/mermaid_preview.html")
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
             val previewRows = remember(spec.code) {
                 spec.code.lineSequence()
@@ -384,15 +410,16 @@ private fun captureWebView(view: WebView, backgroundArgb: Int): Bitmap? {
         val canvas = android.graphics.Canvas(bitmap)
         canvas.drawColor(backgroundArgb)
         view.draw(canvas)
+        // 12x12 网格抽样：mermaid 的节点/连线一定落在其中若干点；太少说明还是空白帧
         var colored = 0
-        for (fx in floatArrayOf(0.2f, 0.5f, 0.8f)) {
-            for (fy in floatArrayOf(0.2f, 0.5f, 0.8f)) {
-                val px = (width * fx).toInt().coerceIn(0, width - 1)
-                val py = (height * fy).toInt().coerceIn(0, height - 1)
+        for (i in 1..12) {
+            for (j in 1..12) {
+                val px = (width * i / 13f).toInt().coerceIn(0, width - 1)
+                val py = (height * j / 13f).toInt().coerceIn(0, height - 1)
                 if (bitmap.getPixel(px, py) != backgroundArgb) colored++
             }
         }
-        if (colored < 2) {
+        if (colored < 6) {
             bitmap.recycle()
             null
         } else {

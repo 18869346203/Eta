@@ -120,9 +120,15 @@
                     if (result && typeof result.bindFunctions === "function" && diagramEl) {
                         result.bindFunctions(diagramEl);
                     }
+                    if (window.EtaMermaidHost && window.EtaMermaidHost.onRendered) {
+                        window.EtaMermaidHost.onRendered(true);
+                    }
                 } catch (err) {
                     const detail = err && (err.message || err.str || String(err));
                     showError(detail || "Mermaid syntax error.");
+                    if (window.EtaMermaidHost && window.EtaMermaidHost.onRendered) {
+                        window.EtaMermaidHost.onRendered(false);
+                    }
                 }
             };
         })();
