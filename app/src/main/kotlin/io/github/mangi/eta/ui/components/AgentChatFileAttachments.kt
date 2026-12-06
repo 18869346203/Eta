@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -429,7 +432,7 @@ internal fun PendingFileReferenceStrip(
             key(pending.id) {
                 PendingFileReferenceChip(
                     pending = pending,
-                    onRemove = { onRemoveReference(pending.id) },
+                    onRemoveReference = onRemoveReference,
                 )
             }
         }
@@ -440,23 +443,19 @@ internal fun PendingFileReferenceStrip(
 @Composable
 private fun PendingFileReferenceChip(
     pending: PendingFileReferenceUi,
-    onRemove: () -> Unit,
+    onRemoveReference: (String) -> Unit,
 ) {
     val reference = pending.reference
+    // 滚动期间要便宜：用普通圆角 + 纯色底，不再走 squircle 着色器（每个胶囊一次 shader 绘制，
+    // 一屏 5 个就是 5 次，横向拖动必掉帧）；入场动效也去掉，它是 composed{} + Animatable，逐项开销大。
+    val chipShape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
-            .attachmentItemEntrance()
             .height(42.dp)
             .widthIn(max = 250.dp)
-            .squircleSurface(
-                color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                cornerRadius = 12.dp,
-            )
-            .squircleBorder(
-                width = 0.5.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
-                cornerRadius = 12.dp,
-            )
+            .clip(chipShape)
+            .background(MiuixTheme.colorScheme.surfaceContainerHigh, chipShape)
+            .border(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.5f), chipShape)
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -478,13 +477,13 @@ private fun PendingFileReferenceChip(
             color = MiuixTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.widthIn(max = 170.dp),
         )
         Box(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onRemove),
+                .clickable { onRemoveReference(pending.id) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(

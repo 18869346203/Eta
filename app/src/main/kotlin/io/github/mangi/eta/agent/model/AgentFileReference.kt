@@ -1,10 +1,13 @@
 package io.github.mangi.eta.agent.model
 
+import androidx.compose.runtime.Immutable
+
 enum class AgentFileReferenceKind {
     File,
     Directory,
 }
 
+@Immutable
 data class AgentFileReference(
     val displayName: String,
     val absolutePath: String,
