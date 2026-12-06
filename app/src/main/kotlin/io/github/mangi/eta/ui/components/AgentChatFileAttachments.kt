@@ -9,6 +9,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -402,85 +406,93 @@ internal fun PendingFileReferenceStrip(
     onRemoveReference: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    var previousCount by remember { mutableIntStateOf(references.size) }
+    // 这里用 Row + horizontalScroll，而不是 LazyRow：
+    // 这条胶囊栏挂在 AnimatedVisibility(expandVertically) 里，LazyRow 在这种「按内容高度展开」的
+    // 测量路径下拿不到可滚动的横向约束，表现为一屏塞满之后怎么拖都不动。
+    // Row 的滚动容器只依赖自身测量宽度，不受父级动画影响。
+    val scrollState = rememberScrollState()
     LaunchedEffect(references.size) {
-        if (references.size > previousCount && references.isNotEmpty()) {
-            listState.animateScrollToItem(references.lastIndex)
+        if (references.isNotEmpty()) {
+            // 等一帧让新胶囊完成测量，maxValue 才是最终宽度
+            withFrameNanos { }
+            scrollState.animateScrollTo(scrollState.maxValue)
         }
-        previousCount = references.size
     }
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(
-            items = references,
-            key = { it.id },
-        ) { pending ->
-            val reference = pending.reference
-            Row(
-                modifier = Modifier
-                    .animateItem(
-                        fadeInSpec = null,
-                        placementSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                        fadeOutSpec = tween(durationMillis = 120),
-                    )
-                    .attachmentItemEntrance()
-                    .height(42.dp)
-                    .widthIn(max = 250.dp)
-                    .squircleSurface(
-                        color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                        cornerRadius = 12.dp,
-                    )
-                    .squircleBorder(
-                        width = 0.5.dp,
-                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
-                        cornerRadius = 12.dp,
-                    )
-                    .padding(start = 12.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = if (reference.kind == AgentFileReferenceKind.Directory) {
-                        Icons.Rounded.FolderOpen
-                    } else {
-                        Icons.Rounded.Description
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.primary,
+        references.forEach { pending ->
+            key(pending.id) {
+                PendingFileReferenceChip(
+                    pending = pending,
+                    onRemove = { onRemoveReference(pending.id) },
                 )
-                Text(
-                    text = reference.displayName +
-                        if (reference.kind == AgentFileReferenceKind.Directory) "/" else "",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable { onRemoveReference(pending.id) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.ui_remove_file_reference_04bbfc),
-                        modifier = Modifier.size(15.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                }
             }
+        }
+    }
+}
+
+/** 单颗待发送文件胶囊；与横向滚动条解耦，保证列表滚动时不会重建。 */
+@Composable
+private fun PendingFileReferenceChip(
+    pending: PendingFileReferenceUi,
+    onRemove: () -> Unit,
+) {
+    val reference = pending.reference
+    Row(
+        modifier = Modifier
+            .attachmentItemEntrance()
+            .height(42.dp)
+            .widthIn(max = 250.dp)
+            .squircleSurface(
+                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                cornerRadius = 12.dp,
+            )
+            .squircleBorder(
+                width = 0.5.dp,
+                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                cornerRadius = 12.dp,
+            )
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = if (reference.kind == AgentFileReferenceKind.Directory) {
+                Icons.Rounded.FolderOpen
+            } else {
+                Icons.Rounded.Description
+            },
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MiuixTheme.colorScheme.primary,
+        )
+        Text(
+            text = reference.displayName +
+                if (reference.kind == AgentFileReferenceKind.Directory) "/" else "",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.ui_remove_file_reference_04bbfc),
+                modifier = Modifier.size(15.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            )
         }
     }
 }
