@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.markdown
 
 import android.graphics.Typeface
 import android.text.TextPaint
+import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
+import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -232,7 +234,8 @@ internal fun rememberInlineMathContentMap(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .mathHorizontalOverflowFade(inlineScroll)
-                                    .horizontalScroll(inlineScroll),
+                                    .horizontalScroll(inlineScroll)
+                                    .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current),
                             ) {
                                 Spacer(
                                     modifier = Modifier
@@ -293,6 +296,7 @@ internal fun MarkdownDisplayMathBlock(
                 .fillMaxWidth()
                 .mathHorizontalOverflowFade(scrollState)
                 .horizontalScroll(scrollState)
+                .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
                 .padding(vertical = 2.dp),
         ) {
             MarkdownMathFallbackText(
@@ -370,6 +374,7 @@ internal fun MarkdownDisplayMathBlock(
             .fillMaxWidth()
             .mathHorizontalOverflowFade(scrollState)
             .horizontalScroll(scrollState)
+            .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

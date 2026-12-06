@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
+import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
+import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.markdown.rich.ChartKind
@@ -798,7 +800,9 @@ private fun MarkdownTableBlock(block: MarkdownTable, scope: MarkdownRenderScope)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(rememberScrollState())
+                // 表格横滑时占住手势，别让对话页的翻页手势在 Initial pass 抢走
+                .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current),
         ) {
             Layout(
                 modifier = Modifier
