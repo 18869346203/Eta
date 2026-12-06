@@ -6,7 +6,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
+import org.json.JSONArray
 
 /** GitHub 最新 Release 信息，[version] 已去掉 tag 的 v 前缀。 */
 internal data class AppLatestRelease(
@@ -23,9 +23,45 @@ internal data class AppLatestRelease(
  */
 internal object AppUpdateChecker {
 
+    /**
+     * 取「最新的应用版本 Release」。
+     *
+     * 不能直接用 `/releases/latest`：仓库里还有非应用版本的发版（如 `local-models-v1`，
+     * 给本地模型镜像提供资产）。一旦它被 GitHub 标成 latest，检查器就会把
+     * `local-models-v1` 当成新版推给用户。这里扫列表、只保留符合版本号格式的 tag。
+     */
     fun fetchLatest(): AppLatestRelease {
+        val releases = requestJson(LATEST_RELEASES_URL)
+        val candidates = runCatching { JSONArray(releases) }.getOrNull()
+            ?: throw IOException(
+                AppStrings.get(
+                    R.string.update_err_github_release_invalid_json,
+                    "GitHub Release 响应不是有效 JSON",
+                ),
+            )
+        var best: AppLatestRelease? = null
+        for (index in 0 until candidates.length()) {
+            val obj = candidates.optJSONObject(index) ?: continue
+            if (obj.optBoolean("draft") || obj.optBoolean("prerelease")) continue
+            val tag = obj.optString("tag_name").trim()
+            val url = obj.optString("html_url").trim()
+            if (url.isEmpty() || !isAppReleaseTag(tag)) continue
+            val candidate = AppLatestRelease(version = tag.removePrefix("v"), url = url)
+            val current = best
+            if (current == null || isNewer(candidate.version, current.version)) best = candidate
+        }
+        return best ?: throw IOException(
+            AppStrings.get(
+                R.string.update_err_github_release_missing_fields,
+                "没有找到可用的版本 Release",
+            ),
+        )
+    }
+
+    /** 读取 GitHub API 的原始 JSON 文本（列表或对象都按文本返回，由调用方解析）。 */
+    private fun requestJson(url: String): String {
         val request = Request.Builder()
-            .url(LATEST_RELEASE_URL)
+            .url(url)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", USER_AGENT)
             .build()
@@ -39,27 +75,17 @@ internal object AppUpdateChecker {
                     ),
                 )
             }
-            val json = runCatching { JSONObject(response.body.string()) }
-                .getOrElse {
-                    throw IOException(
-                        AppStrings.get(
-                            R.string.update_err_github_release_invalid_json,
-                            "GitHub Release 响应不是有效 JSON",
-                        ),
-                        it,
-                    )
-                }
-            val tag = json.optString("tag_name").trim()
-            val url = json.optString("html_url").trim()
-            if (tag.isEmpty() || url.isEmpty()) {
+            // 响应体只能读一次：先取文本，再做空校验。
+            val body = response.body.string()
+            if (body.isBlank()) {
                 throw IOException(
                     AppStrings.get(
-                        R.string.update_err_github_release_missing_fields,
-                        "GitHub Release 响应缺少 tag_name/html_url",
+                        R.string.update_err_github_release_invalid_json,
+                        "GitHub Release 响应不是有效 JSON",
                     ),
                 )
             }
-            return AppLatestRelease(version = tag.removePrefix("v"), url = url)
+            return body
         }
     }
 
@@ -88,8 +114,9 @@ internal object AppUpdateChecker {
             if (latestNumber != null && currentNumber != null) {
                 if (latestNumber != currentNumber) return latestNumber > currentNumber
             } else {
-                val compared = latestPart.compareTo(currentPart)
-                if (compared != 0) return compared > 0
+                // 任一侧不是纯数字（例如 local-models-v1 里的 "local"）：不判为有新版，
+                // 否则 "local" > "3" 会天天误报。
+                return false
             }
         }
         // 上游版本相同：本 fork 的 `-fork.N` 序号参与比较，否则自己的修复版永远提示不了更新。
@@ -97,6 +124,10 @@ internal object AppUpdateChecker {
     }
 
     /** 取 `-fork.N` 里的 N；没有 fork 后缀返回 0（纯上游版视为 fork.0）。 */
+    /** tag 必须长得像应用版本号：vX.Y[.Z[.W]]，可带 -fork.N；其余（如 local-models-v1）一律忽略。 */
+    private fun isAppReleaseTag(tag: String): Boolean =
+        APP_VERSION_TAG.matches(tag.trim())
+
     private fun forkSequence(version: String): Int =
         Regex("fork[.-](\\d+)")
             .find(version.substringBefore('+'))
@@ -110,6 +141,7 @@ internal object AppUpdateChecker {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private const val LATEST_RELEASE_URL = "https://api.github.com/repos/mariusarva/Eta/releases/latest"
+    private const val LATEST_RELEASES_URL = "https://api.github.com/repos/mariusarva/Eta/releases?per_page=30"
+    private val APP_VERSION_TAG = Regex("^v?\\d+(\\.\\d+){1,3}(-fork\\.\\d+)?$")
     private const val USER_AGENT = "Eta-Update-Checker"
 }
