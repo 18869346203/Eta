@@ -204,7 +204,7 @@ internal fun EtaDocumentCard(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(style.strongColor)
+                    .background(MiuixTheme.colorScheme.primary)
                     .clickable {
                         openInEditMode = spec.editable
                         showEditor = true
@@ -213,7 +213,7 @@ internal fun EtaDocumentCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val actionInk = if (style.isDark) Color.Black else Color.White
+                val actionInk = MiuixTheme.colorScheme.onPrimary
                 Icon(
                     imageVector = if (spec.editable) Icons.Rounded.Edit else Icons.Rounded.Visibility,
                     contentDescription = null,
