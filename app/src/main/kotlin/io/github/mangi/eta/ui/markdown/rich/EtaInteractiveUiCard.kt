@@ -33,7 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -47,6 +49,42 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 表单取色统一走「不透明基底 + 高对比墨色」。
+ *
+ * COUI 主题下页面底色是半透明卡片叠在模糊壁纸上：直接复用 Markdown 的低 alpha 墨色，
+ * 或把 codeBackground（≈页面底色）当文字色，就会出现字发虚、白字贴浅底。
+ * 这里先把卡片底色合成到不透明基底，再按不透明背景重新取墨色。
+ */
+private data class FormInk(
+    val surface: Color,
+    val raised: Color,
+    val title: Color,
+    val body: Color,
+    val label: Color,
+    val border: Color,
+    val onAccent: Color,
+    val accentSoft: Color,
+)
+
+@Composable
+private fun rememberFormInk(style: MarkdownStyle): FormInk {
+    val scheme = MiuixTheme.colorScheme
+    val base = if (style.isDark) scheme.surfaceContainer else scheme.surface
+    val ink = if (style.isDark) Color(0xFFF3F3F5) else Color(0xFF161618)
+    val surface = style.codeBackground.compositeOver(base)
+    return FormInk(
+        surface = surface,
+        raised = ink.copy(alpha = if (style.isDark) 0.07f else 0.045f).compositeOver(surface),
+        title = ink.copy(alpha = 0.96f),
+        body = ink.copy(alpha = 0.90f),
+        label = ink.copy(alpha = if (style.isDark) 0.74f else 0.68f),
+        border = ink.copy(alpha = if (style.isDark) 0.16f else 0.12f),
+        onAccent = scheme.onPrimary,
+        accentSoft = scheme.primary.copy(alpha = if (style.isDark) 0.20f else 0.12f),
+    )
+}
 
 /**
  * 声明式交互表单卡片（`eta-ui` 围栏块）。
@@ -96,13 +134,14 @@ internal fun EtaInteractiveUiCard(
         control.required && answers[control.id].orEmpty().none { it.isNotBlank() }
     }
 
+    val ink = rememberFormInk(style)
     val cardShape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(style.codeBackground, cardShape)
-            .border(0.5.dp, style.subtleBorderColor, cardShape)
+            .background(ink.surface, cardShape)
+            .border(0.5.dp, ink.border, cardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -115,7 +154,7 @@ internal fun EtaInteractiveUiCard(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
-                        color = style.strongColor,
+                        color = ink.title,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -127,7 +166,7 @@ internal fun EtaInteractiveUiCard(
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                         ),
-                        color = style.secondaryColor,
+                        color = ink.label,
                     )
                 }
             }
@@ -166,7 +205,7 @@ internal fun EtaInteractiveUiCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 ),
-                color = style.secondaryColor,
+                color = ink.label,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable {
@@ -187,10 +226,10 @@ internal fun EtaInteractiveUiCard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     ),
-                    color = if (summary.isNotBlank()) style.textColor else style.markerColor,
+                    color = if (summary.isNotBlank()) ink.body else ink.label,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .border(0.5.dp, style.subtleBorderColor, CircleShape)
+                        .border(0.5.dp, ink.border, CircleShape)
                         .clickable(enabled = summary.isNotBlank()) {
                             host.onFillInput(summary)
                         }
@@ -203,11 +242,11 @@ internal fun EtaInteractiveUiCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    color = if (!canSubmit) style.markerColor else style.codeBackground,
+                    color = if (!canSubmit) ink.label else ink.onAccent,
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(
-                            if (!canSubmit) style.quoteBackground else style.strongColor,
+                            if (!canSubmit) ink.raised else MiuixTheme.colorScheme.primary,
                         )
                         .clickable(enabled = canSubmit) {
                             host.formStateStore.markSubmitted(
@@ -235,13 +274,14 @@ private fun SubmittedFormCard(
     modifier: Modifier = Modifier,
     onReedit: () -> Unit,
 ) {
+    val ink = rememberFormInk(style)
     val cardShape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(style.codeBackground, cardShape)
-            .border(0.5.dp, style.subtleBorderColor, cardShape)
+            .background(ink.surface, cardShape)
+            .border(0.5.dp, ink.border, cardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -256,7 +296,7 @@ private fun SubmittedFormCard(
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                color = style.strongColor,
+                color = ink.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -289,7 +329,7 @@ private fun SubmittedFormCard(
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                 ),
-                color = style.textColor,
+                color = ink.body,
                 maxLines = 6,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -301,10 +341,10 @@ private fun SubmittedFormCard(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            color = style.secondaryColor,
+            color = ink.label,
             modifier = Modifier
                 .clip(CircleShape)
-                .border(0.5.dp, style.subtleBorderColor, CircleShape)
+                .border(0.5.dp, ink.border, CircleShape)
                 .clickable(onClick = onReedit)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         )
@@ -319,6 +359,7 @@ private fun ControlSection(
     style: MarkdownStyle,
     onValueChange: (List<String>) -> Unit,
 ) {
+    val ink = rememberFormInk(style)
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -327,7 +368,7 @@ private fun ControlSection(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                 ),
-                color = style.textColor,
+                color = ink.body,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (control.required) {
@@ -347,7 +388,7 @@ private fun ControlSection(
                     Text(
                         text = stringResource(R.string.rich_ui_selected_count, selected.size),
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                        color = style.secondaryColor,
+                        color = ink.label,
                         maxLines = 1,
                     )
                 }
@@ -362,7 +403,7 @@ private fun ControlSection(
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
                 ),
-                color = style.secondaryColor,
+                color = ink.label,
             )
         }
 
@@ -418,6 +459,7 @@ private fun OptionList(
     multiSelect: Boolean,
     onToggle: (String) -> Unit,
 ) {
+    val ink = rememberFormInk(style)
     val rowShape = RoundedCornerShape(10.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         control.options.forEach { option ->
@@ -426,13 +468,13 @@ private fun OptionList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(rowShape)
-                    .background(if (checked) style.quoteBackground else style.codeBackground)
+                    .background(if (checked) ink.accentSoft else ink.surface)
                     .border(
                         width = 0.5.dp,
                         color = if (checked) {
                             MiuixTheme.colorScheme.primary.copy(alpha = 0.45f)
                         } else {
-                            style.subtleBorderColor
+                            ink.border
                         },
                         shape = rowShape,
                     )
@@ -449,7 +491,7 @@ private fun OptionList(
                             fontSize = 12.5.sp,
                             fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
                         ),
-                        color = if (checked) style.strongColor else style.textColor,
+                        color = if (checked) ink.title else ink.body,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -460,7 +502,7 @@ private fun OptionList(
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
                             ),
-                            color = style.secondaryColor,
+                            color = ink.label,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -478,16 +520,17 @@ private fun SelectionIndicator(
     multiSelect: Boolean,
     style: MarkdownStyle,
 ) {
+    val ink = rememberFormInk(style)
     val accent = MiuixTheme.colorScheme.primary
     val shape = if (multiSelect) RoundedCornerShape(4.dp) else CircleShape
     Box(
         modifier = Modifier
             .size(16.dp)
             .clip(shape)
-            .background(if (checked) accent else style.codeBackground, shape)
+            .background(if (checked) accent else ink.raised, shape)
             .border(
                 width = if (checked) 0.dp else 1.dp,
-                color = if (checked) accent else style.subtleBorderColor,
+                color = if (checked) accent else ink.border,
                 shape = shape,
             ),
         contentAlignment = Alignment.Center,
@@ -498,14 +541,14 @@ private fun SelectionIndicator(
                 val w = size.width
                 val h = size.height
                 drawLine(
-                    color = style.codeBackground,
+                    color = ink.onAccent,
                     start = Offset(w * 0.10f, h * 0.52f),
                     end = Offset(w * 0.40f, h * 0.82f),
                     strokeWidth = stroke,
                     cap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
                 drawLine(
-                    color = style.codeBackground,
+                    color = ink.onAccent,
                     start = Offset(w * 0.40f, h * 0.82f),
                     end = Offset(w * 0.92f, h * 0.20f),
                     strokeWidth = stroke,
@@ -524,13 +567,14 @@ private fun SegmentedRow(
     style: MarkdownStyle,
     onSelect: (String) -> Unit,
 ) {
+    val ink = rememberFormInk(style)
     val containerShape = RoundedCornerShape(9.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(containerShape)
-            .background(style.quoteBackground, containerShape)
-            .border(0.5.dp, style.subtleBorderColor, containerShape)
+            .background(ink.raised, containerShape)
+            .border(0.5.dp, ink.border, containerShape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -541,7 +585,7 @@ private fun SegmentedRow(
                 modifier = Modifier
                     .weight(1f)
                     .clip(segmentShape)
-                    .background(if (active) style.strongColor else style.quoteBackground)
+                    .background(if (active) MiuixTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(option.value) }
                     .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
@@ -552,7 +596,7 @@ private fun SegmentedRow(
                         fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    color = if (active) style.codeBackground else style.secondaryColor,
+                    color = if (active) ink.onAccent else ink.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -569,6 +613,7 @@ private fun SliderRow(
     style: MarkdownStyle,
     onValueChange: (String) -> Unit,
 ) {
+    val ink = rememberFormInk(style)
     val span = (control.max - control.min).takeIf { it.isFinite() && it > 0f } ?: 1f
     val step = control.step.takeIf { it.isFinite() && it > 0f } ?: 1f
     val current = selected.firstOrNull()?.toFloatOrNull()?.takeIf { it.isFinite() }
@@ -578,8 +623,8 @@ private fun SliderRow(
     val trackHeight = with(density) { 5.dp.toPx() }
     val knobRadius = with(density) { 8.dp.toPx() }
     val activeColor = MiuixTheme.colorScheme.primary
-    val trackColor = style.subtleBorderColor
-    val knobColor = style.codeBackground
+    val trackColor = ink.border
+    val knobColor = ink.onAccent
 
     fun valueAt(x: Float, width: Float) {
         if (width <= 0f) return
@@ -640,7 +685,7 @@ private fun SliderRow(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            color = style.strongColor,
+            color = ink.title,
             maxLines = 1,
         )
     }
@@ -655,13 +700,14 @@ private fun TextInputRow(
     onValueChange: (String) -> Unit,
 ) {
     val text = selected.firstOrNull().orEmpty()
+    val ink = rememberFormInk(style)
     val fieldShape = RoundedCornerShape(10.dp)
     val placeholder = control.placeholder?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.rich_ui_input_placeholder)
     val textStyle = MiuixTheme.textStyles.body2.copy(
         fontSize = 13.sp,
         lineHeight = 19.sp,
-        color = style.textColor,
+        color = ink.body,
     )
 
     BasicTextField(
@@ -674,14 +720,14 @@ private fun TextInputRow(
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .clip(fieldShape)
-            .background(style.quoteBackground, fieldShape)
-            .border(0.5.dp, style.subtleBorderColor, fieldShape)
+            .background(ink.raised, fieldShape)
+            .border(0.5.dp, ink.border, fieldShape)
             .padding(horizontal = 11.dp, vertical = 9.dp),
         decorationBox = { inner ->
             if (text.isEmpty()) {
                 Text(
                     text = placeholder,
-                    style = textStyle.copy(color = style.secondaryColor),
+                    style = textStyle.copy(color = ink.label),
                     maxLines = if (control.multiline) 3 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.markdown.rich
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -43,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.Bitmap
 import android.webkit.WebView
 import android.view.View
 import android.webkit.WebViewClient
@@ -206,17 +211,36 @@ internal fun MermaidPreviewCard(
                 )
             }
         } else {
+            // COUI 主题下聊天流整体被 layerBackdrop 捕获，WebView 的自绘表面每帧重绘都会露出底色，
+            // 表现为持续闪动。改成「渲染完成即截图，之后只显示静态位图」：
+            // WebView 退化成 alpha=0 的隐形渲染器，画面上只剩一张不会再变的 Bitmap。
+            val backgroundArgb = if (style.isDark) {
+                AndroidColor.parseColor("#121212")
+            } else {
+                AndroidColor.WHITE
+            }
+            var snapshot by remember(spec.code, style.isDark) { mutableStateOf<Bitmap?>(null) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp),
             ) {
+                snapshot?.let { bitmap ->
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = cardTitle,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = if (snapshot == null) 1f else 0f },
                     factory = { context ->
                         WebView(context).apply {
                             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                            setBackgroundColor(if (style.isDark) AndroidColor.parseColor("#121212") else AndroidColor.WHITE)
+                            setBackgroundColor(backgroundArgb)
                             settings.apply {
                                 javaScriptEnabled = true
                                 allowFileAccess = true
@@ -242,6 +266,15 @@ internal fun MermaidPreviewCard(
                                         "window.renderMermaid(${JSONObject.quote(spec.code)}, ${style.isDark})",
                                         null,
                                     )
+                                    val target = view ?: return
+                                    // mermaid 渲染是异步的，按几个时间点各抓一次，抓到有内容的就定格
+                                    listOf(280L, 700L, 1500L).forEach { wait ->
+                                        target.postDelayed({
+                                            if (snapshot == null) {
+                                                captureWebView(target, backgroundArgb)?.let { snapshot = it }
+                                            }
+                                        }, wait)
+                                    }
                                 }
                             }
                             loadUrl("file:///android_asset/mermaid/mermaid_preview.html")
@@ -339,4 +372,31 @@ internal fun MermaidPreviewCard(
             onDismiss = { showFullscreen = false },
         )
     }
+}
+
+/** 把 WebView 当前内容抓成位图；抽样 9 点确认不是空白帧，空白返回 null 交给下一次重试。 */
+private fun captureWebView(view: WebView, backgroundArgb: Int): Bitmap? {
+    val width = view.width
+    val height = view.height
+    if (width <= 0 || height <= 0) return null
+    return runCatching {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(backgroundArgb)
+        view.draw(canvas)
+        var colored = 0
+        for (fx in floatArrayOf(0.2f, 0.5f, 0.8f)) {
+            for (fy in floatArrayOf(0.2f, 0.5f, 0.8f)) {
+                val px = (width * fx).toInt().coerceIn(0, width - 1)
+                val py = (height * fy).toInt().coerceIn(0, height - 1)
+                if (bitmap.getPixel(px, py) != backgroundArgb) colored++
+            }
+        }
+        if (colored < 2) {
+            bitmap.recycle()
+            null
+        } else {
+            bitmap
+        }
+    }.getOrNull()
 }
