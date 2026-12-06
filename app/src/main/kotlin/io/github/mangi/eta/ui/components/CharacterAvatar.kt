@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +34,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 角色在对话与列表中的身份信息；头像路径为空时用名字生成字标头像。 */
 @Immutable
@@ -138,14 +142,31 @@ internal fun CharacterAvatar(
 
 @Composable
 internal fun CharacterMonogram(name: String, size: Dp, modifier: Modifier = Modifier.size(size)) {
-    val gradient = monogramGradient(name)
+    val rawGradient = monogramGradient(name)
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    // 深色主题下把渐变压暗一档：原来那套浅色渐变（粉/橙/浅绿）铺在近黑底上会发亮，
+    // 顶栏那颗 30dp 头像看着就像贴了个浅色圆点，跟整体材质不搭。
+    val gradient = remember(rawGradient, dark) {
+        if (dark) rawGradient.map { lerp(it, Color.Black, 0.28f) } else rawGradient
+    }
+    // 字形颜色按底色亮度选，别再用固定白色：浅色渐变上白字对比度不够，看着「糊」。
+    val glyphColor = remember(gradient) {
+        val count = gradient.size.toFloat().coerceAtLeast(1f)
+        val blended = Color(
+            red = gradient.sumOf { it.red.toDouble() }.toFloat() / count,
+            green = gradient.sumOf { it.green.toDouble() }.toFloat() / count,
+            blue = gradient.sumOf { it.blue.toDouble() }.toFloat() / count,
+            alpha = 1f,
+        )
+        if (blended.luminance() > 0.5f) Color(0xFF1E1E21) else Color.White
+    }
     Box(
         modifier = modifier.background(Brush.linearGradient(gradient)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name.trim().firstOrNull()?.uppercase() ?: "?",
-            color = Color.White,
+            color = glyphColor,
             fontWeight = FontWeight.Medium,
             fontSize = (size.value * 0.42f).sp,
         )
