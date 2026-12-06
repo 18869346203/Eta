@@ -215,6 +215,9 @@ internal fun MermaidPreviewCard(
             // 自带渲染表面，每帧失效都会让整层重新捕获一次，肉眼就是持续闪。
             // 做法：WebView 只当一次性离屏渲染器 —— JS 渲染完成回调 → 抓成 Bitmap →
             // 立刻把 AndroidView 从组合里摘掉（连 View 一起销毁），画面只剩一张静态位图。
+            // 流式生成期间不渲染 WebView：代码每来一版就重建一次渲染器，画面必然狂闪。
+            // 等这一轮说完、代码定型后再渲染一次并截图定格。
+            if (!isStreamingOpen) {
             val backgroundArgb = if (style.isDark) {
                 AndroidColor.parseColor("#121212")
             } else {
@@ -307,6 +310,7 @@ internal fun MermaidPreviewCard(
                         },
                     )
                 }
+            }
             }
             val previewRows = remember(spec.code) {
                 spec.code.lineSequence()

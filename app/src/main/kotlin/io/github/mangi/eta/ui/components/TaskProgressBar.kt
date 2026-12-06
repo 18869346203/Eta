@@ -52,6 +52,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -81,23 +82,51 @@ internal fun TaskProgressBar(
     val current = tasks.firstOrNull { it.status == AgentTaskStatus.IN_PROGRESS }
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
     val allDone = total > 0 && completed == total
+    val colors = MiuixTheme.colorScheme
     var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
+    // 全完成后 4 秒收成一行小胶囊：不占地方，但一点就回来
+    var compact by rememberSaveable(conversationId) { mutableStateOf(false) }
+    // 用户点 ✕ 才彻底隐藏；隐藏后留一颗还原入口，数据一直在 store 里
     var dismissed by rememberSaveable(conversationId) { mutableStateOf(false) }
-    // 完成任务后不再自动消失：清单常驻在输入栏上方，随时能展开回看历史步骤；
-    // 只有用户点 ✕ 才收起，且只收本屏，store 不清，切回会话还能再看到。
-    LaunchedEffect(allDone, tasks.size) {
-        if (!allDone) dismissed = false
+
+    LaunchedEffect(allDone, expanded, tasks.size) {
+        if (!allDone) {
+            dismissed = false
+            compact = false
+        } else if (!expanded) {
+            delay(4_000)
+            compact = true
+        }
     }
+
     if (dismissed) {
-        // 淡出后彻底移除，避免占着底部高度
+        TaskListRestoreChip(
+            modifier = modifier,
+            onRestore = {
+                dismissed = false
+                compact = true
+            },
+        )
         return
     }
+    if (compact) {
+        TaskListCompactPill(
+            completed = completed,
+            total = total,
+            modifier = modifier,
+            onClick = {
+                compact = false
+                expanded = true
+            },
+        )
+        return
+    }
+
     val arrow by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "task_arrow",
     )
-    val colors = MiuixTheme.colorScheme
     val progressColor = if (allDone) StatusSuccess else colors.primary
     val shape = RoundedCornerShape(18.dp)
     val summary = buildString {
@@ -247,6 +276,81 @@ private fun TaskRow(task: AgentTaskItem) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/** 完成态收起后的迷你胶囊：只留「3/3」和清单图标，点一下回到完整清单。 */
+@Composable
+private fun TaskListCompactPill(
+    completed: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val pillShape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(pillShape)
+                .background(colors.surface, pillShape)
+                .border(0.5.dp, colors.outline.copy(alpha = 0.30f), pillShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Checklist,
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
+                tint = StatusSuccess,
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = "$completed/$total",
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 用户隐藏清单后的还原入口：一颗 26dp 的小圆钮，点一下把清单叫回来。 */
+@Composable
+private fun TaskListRestoreChip(
+    modifier: Modifier = Modifier,
+    onRestore: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(colors.surface, CircleShape)
+                .border(0.5.dp, colors.outline.copy(alpha = 0.30f), CircleShape)
+                .clickable(onClick = onRestore),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Checklist,
+                contentDescription = stringResource(R.string.task_list_expand),
+                modifier = Modifier.size(14.dp),
+                tint = colors.onSurfaceVariantSummary,
+            )
         }
     }
 }
