@@ -444,14 +444,16 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 .height(0.5.dp)
                 .background(style.subtleBorderColor),
         )
-        // 代码不折行，长行横向滚动，保留缩进与对齐。
+        // 代码块在手机上折行显示，而不是横向滚动：
+        // 之前 softWrap=false + horizontalScroll，右侧长行会被切在卡片边界外，
+        // 看上去就是「最后几个字符被吃掉」，而且没有滚动条提示，几乎没人知道能横向拖。
+        // 折行会牺牲一点列对齐，但保证内容完整可读。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
         ) {
-            MarkdownText(block, style.code, scope, softWrap = false)
+            MarkdownText(block, style.code, scope, softWrap = true)
         }
     }
 }

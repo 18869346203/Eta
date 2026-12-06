@@ -200,13 +200,12 @@ internal fun MermaidPreviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 11.dp),
             ) {
                 Text(
                     text = highlighted,
                     style = style.code,
-                    softWrap = false,
+                    softWrap = true,
                 )
             }
         } else {
