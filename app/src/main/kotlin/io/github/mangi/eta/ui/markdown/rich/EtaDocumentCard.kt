@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
@@ -212,11 +213,12 @@ internal fun EtaDocumentCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val actionInk = if (style.isDark) Color.Black else Color.White
                 Icon(
                     imageVector = if (spec.editable) Icons.Rounded.Edit else Icons.Rounded.Visibility,
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = style.codeBackground,
+                    tint = actionInk,
                 )
                 Text(
                     text = stringResource(
@@ -226,7 +228,7 @@ internal fun EtaDocumentCard(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    color = style.codeBackground,
+                    color = actionInk,
                     maxLines = 1,
                 )
             }

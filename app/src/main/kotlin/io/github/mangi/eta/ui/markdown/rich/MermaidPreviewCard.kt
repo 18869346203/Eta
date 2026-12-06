@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
+import android.view.View
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -214,6 +215,7 @@ internal fun MermaidPreviewCard(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         WebView(context).apply {
+                            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                             setBackgroundColor(if (style.isDark) AndroidColor.parseColor("#121212") else AndroidColor.WHITE)
                             settings.apply {
                                 javaScriptEnabled = true
