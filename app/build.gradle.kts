@@ -129,6 +129,12 @@ android {
         checkReleaseBuilds = false
         // versionCode 采用日期编码，已发布值只能递增；上限 2100000000 足够覆盖到 2099 年。
         disable += "HighAppVersionCode"
+        // 本 fork 只维护「英文默认 + zh-Hans + zh-Hant」三套文案，其余语言回退英文；
+        // MissingTranslation 属于文案完整性提示，不阻断构建。
+        disable += "MissingTranslation"
+        // Prompt 设置页仍在用 LocalContext.current.getString(...)：低频设置界面、配置变化时不留驻，
+        // 迁移到 LocalResources 需要单独一轮重构（35 处 / 9 个文件 / 含回调 lambda）。
+        disable += "LocalContextGetResourceValueCall"
     }
 
     testOptions {
