@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -396,16 +397,22 @@ internal fun McpServersScreen(
                                     summary = mcpServerSummary(baseSummary, testState),
                                     summaryColor = when (testState) {
                                         is McpTestState.Connected -> StatusSuccess
-                                        is McpTestState.Failed -> MiuixTheme.colorScheme.error
+                                        is McpTestState.Failed -> McpWarningYellow
                                         else -> Color.Unspecified
                                     },
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
                                     trailing = {
-                                        McpRowTestButton(
-                                            testing = testState == McpTestState.Testing,
-                                            enabled = !testingServers && testState != McpTestState.Testing,
-                                            onClick = { onTestServer(server.id) },
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            McpStatusDot(testState)
+                                            McpRowTestButton(
+                                                testing = testState == McpTestState.Testing,
+                                                enabled = !testingServers && testState != McpTestState.Testing,
+                                                onClick = { onTestServer(server.id) },
+                                            )
+                                        }
                                     },
                                 )
                             }
@@ -546,12 +553,18 @@ internal fun McpServersScreen(
                                     ),
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
                                     endActions = {
-                                        McpRowTestButton(
-                                            testing = serverTestStates[server.id] == McpTestState.Testing,
-                                            enabled = !testingServers &&
-                                                serverTestStates[server.id] != McpTestState.Testing,
-                                            onClick = { onTestServer(server.id) },
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            McpStatusDot(serverTestStates[server.id])
+                                            McpRowTestButton(
+                                                testing = serverTestStates[server.id] == McpTestState.Testing,
+                                                enabled = !testingServers &&
+                                                    serverTestStates[server.id] != McpTestState.Testing,
+                                                onClick = { onTestServer(server.id) },
+                                            )
+                                        }
                                     },
                                 )
                             }
@@ -1437,5 +1450,31 @@ private fun McpRowTestButton(
             .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+/** 未连通用警示黄，不用红：MCP 服务连不上多半是服务没起，不是错误。 */
+private val McpWarningYellow = Color(0xFFF5A623)
+private val McpConnectedGreen = Color(0xFF34A853)
+
+/**
+ * 行尾状态圆点：绿=已连通，黄=未连通，灰=测试中，没测过不画。
+ *
+ * 只反映本次进入页面后测过的结果，不做「配置里工具数为 0 就染黄」这类推断，
+ * 免得把「没测过」和「连不上」混成一种观感。
+ */
+@Composable
+private fun McpStatusDot(state: McpTestState?) {
+    val color = when (state) {
+        McpTestState.Connected -> McpConnectedGreen
+        is McpTestState.Failed -> McpWarningYellow
+        McpTestState.Testing -> MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.4f)
+        null -> return
+    }
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(color),
     )
 }
