@@ -295,38 +295,19 @@ internal fun AgentTopBarChatHeader(
             }
 
             else -> {
-                val pillFill = ink.copy(alpha = if (isDark) 0.08f else 0.042f)
-                val pillBorder = ink.copy(alpha = if (isDark) 0.12f else 0.07f)
+                // 外层顶栏胶囊已经提供了材质（Miuix 是 glassSurface 玻璃、COUI 是卡片底），
+                // 这里绝不能再铺第二层底：之前内层还画了一层 20dp 圆角的玻璃/半透明胶囊，
+                // 与外层尺寸不一致，两个主题下都会看到「大圆角套小圆角」的背景重叠。
                 val miuixCapsuleModifier = if (isCoui) {
                     Modifier
                         .heightIn(min = 34.dp)
-                        .clip(CircleShape)
-                        .background(pillFill, CircleShape)
-                        .border(0.5.dp, pillBorder, CircleShape)
                         .couiButtonFeedback(isDark, interactionSource, enabled = enabled)
-                        .padding(start = 11.dp, end = if (enabled) 8.dp else 12.dp, top = 6.dp, bottom = 6.dp)
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
                 } else {
-                    val pillShape = GlassShape(20.dp)
                     Modifier
                         .heightIn(min = 40.dp)
                         .glassPress(interactionSource, enabled = enabled)
-                        .glassPanel(
-                            backdrop = pageBackdrop,
-                            shape = pillShape,
-                            style = GlassDefaults.style(isDark),
-                            material = GlassMaterials.puredThinGlass(isDark),
-                            stroke = GlassEdgeStrokes.forTheme(
-                                isDark = isDark,
-                                light = GlassEdgeStrokes.SmallLight,
-                                dark = GlassEdgeStrokes.SmallDark,
-                            ),
-                            shadow = GlassShadows.Float,
-                            shading = false,
-                            fallback = Modifier
-                                .clip(CircleShape)
-                                .background(GlassTopAppBarDefaults.buttonFill()),
-                        )
-                        .padding(start = 13.dp, end = if (enabled) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp)
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
