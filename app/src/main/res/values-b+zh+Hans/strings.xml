@@ -1126,6 +1126,7 @@
   <string name="mcp_connecting">正在连接…</string>
   <string name="mcp_test_connection">测试连通</string>
   <string name="mcp_testing">测试中…</string>
+  <string name="mcp_test_this_server">测试</string>
   <string name="mcp_test_connected">已连通</string>
   <string name="mcp_test_failed">未连通</string>
   <string name="mcp_test_failed_reason">未连通（%1$s）</string>

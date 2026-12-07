@@ -1114,6 +1114,7 @@
   <string name="mcp_connecting">正在連線…</string>
   <string name="mcp_test_connection">測試連線</string>
   <string name="mcp_testing">測試中…</string>
+  <string name="mcp_test_this_server">測試</string>
   <string name="mcp_test_connected">已連線</string>
   <string name="mcp_test_failed">未連線</string>
   <string name="mcp_test_failed_reason">未連線（%1$s）</string>

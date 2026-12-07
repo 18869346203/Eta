@@ -1142,6 +1142,7 @@
   <string name="mcp_connecting">Connecting…</string>
   <string name="mcp_test_connection">Test connection</string>
   <string name="mcp_testing">Testing…</string>
+  <string name="mcp_test_this_server">Test</string>
   <string name="mcp_test_connected">Connected</string>
   <string name="mcp_test_failed">Unreachable</string>
   <string name="mcp_test_failed_reason">Unreachable (%1$s)</string>

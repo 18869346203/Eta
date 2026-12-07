@@ -263,6 +263,26 @@ internal fun McpServersScreen(
         }
     }
 
+    val onTestServer: (String) -> Unit = { serverId ->
+        val state = serverTestStates[serverId]
+        if (!testingServers && state != McpTestState.Testing) {
+            scope.launch {
+                serverTestStates[serverId] = McpTestState.Testing
+                val outcome = withContext(Dispatchers.IO) {
+                    runCatching {
+                        withTimeout(20_000L) { McpServerManager.refresh(serverId) }
+                    }
+                }
+                serverTestStates[serverId] = outcome.fold(
+                    onSuccess = { McpTestState.Connected },
+                    onFailure = { failure ->
+                        McpTestState.Failed(failure.message?.take(120) ?: failure.javaClass.simpleName)
+                    },
+                )
+            }
+        }
+    }
+
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
@@ -380,6 +400,13 @@ internal fun McpServersScreen(
                                         else -> Color.Unspecified
                                     },
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
+                                    trailing = {
+                                        McpRowTestButton(
+                                            testing = testState == McpTestState.Testing,
+                                            enabled = !testingServers && testState != McpTestState.Testing,
+                                            onClick = { onTestServer(server.id) },
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -518,6 +545,14 @@ internal fun McpServersScreen(
                                         serverTestStates[server.id],
                                     ),
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
+                                    endActions = {
+                                        McpRowTestButton(
+                                            testing = serverTestStates[server.id] == McpTestState.Testing,
+                                            enabled = !testingServers &&
+                                                serverTestStates[server.id] != McpTestState.Testing,
+                                            onClick = { onTestServer(server.id) },
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -1380,4 +1415,27 @@ private fun mcpServerSummary(base: String, state: McpTestState?): String = when 
             stringResource(R.string.mcp_test_failed)
         }
     }
+}
+
+/** 单条服务的「测试」按钮：只探测这一条，测的时候自己变「测试中…」并禁用。 */
+@Composable
+private fun McpRowTestButton(
+    testing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (testing) R.string.mcp_testing else R.string.mcp_test_this_server)
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2,
+        color = if (enabled) {
+            MiuixTheme.colorScheme.primary
+        } else {
+            MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.5f)
+        },
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }
