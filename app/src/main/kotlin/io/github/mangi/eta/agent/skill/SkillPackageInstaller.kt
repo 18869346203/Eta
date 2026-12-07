@@ -478,7 +478,8 @@ class SkillPackageInstaller internal constructor(
             .onEnter { !Files.isSymbolicLink(it.toPath()) }
             .filter { it.isFile && it.name == SKILL_FILE_NAME }
             .toList()
-        return skillFiles.mapNotNull { skillFile ->
+        val violations = mutableListOf<Throwable>()
+        val candidates = skillFiles.mapNotNull { skillFile ->
             checkCancelled(isCancelled)
             val directory = requireNotNull(skillFile.parentFile).canonicalFile
             val relativePath = directory.relativeTo(relativeRoot.canonicalFile)
@@ -487,7 +488,9 @@ class SkillPackageInstaller internal constructor(
             // 单个 SKILL.md 不合规时跳过，不让它拖垮整个仓库：
             // 市场里的仓库常含多个技能，其中一个描述超长不该导致安装别的技能也失败。
             // 真正被选中的路径稍后仍会逐个校验，不合规的会明确报错。
-            val metadata = runCatching { parseAndValidateSkill(skillFile) }.getOrNull() ?: return@mapNotNull null
+            val metadata = runCatching { parseAndValidateSkill(skillFile) }
+                .onFailure { violations += it }
+                .getOrNull() ?: return@mapNotNull null
             PreparedCandidate(
                 id = metadata.name,
                 name = metadata.name,
@@ -496,6 +499,10 @@ class SkillPackageInstaller internal constructor(
                 directory = directory,
             )
         }.sortedBy { it.relativePath }
+        // 存在 SKILL.md 但全部不合规：抛第一条具体原因（如 INVALID_SKILL），
+        // 而不是让调用方看到笼统的 NO_SKILL_FOUND —— 用户需要知道到底哪里不合规。
+        if (candidates.isEmpty() && violations.isNotEmpty()) throw violations.first()
+        return candidates
     }
 
     private fun parseAndValidateSkill(skillFile: File): ValidatedSkillMetadata {
