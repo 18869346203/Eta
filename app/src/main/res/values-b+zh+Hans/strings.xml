@@ -1124,6 +1124,12 @@
   <string name="mcp_server_url">服务器地址</string>
   <string name="mcp_bearer_optional">Bearer Token（可选）</string>
   <string name="mcp_connecting">正在连接…</string>
+  <string name="mcp_test_connection">测试连通</string>
+  <string name="mcp_testing">测试中…</string>
+  <string name="mcp_test_connected">已连通</string>
+  <string name="mcp_test_failed">未连通</string>
+  <string name="mcp_test_failed_reason">未连通（%1$s）</string>
+  <string name="mcp_test_summary">连通 %1$d/%2$d</string>
   <string name="mcp_name_required">请输入服务器名称</string>
   <string name="mcp_server_added">服务器已添加，发现 %1$d 个工具</string>
   <string name="mcp_server_added_truncated">服务器已添加，已导入 %1$d 个工具（目录超出上限已截断）</string>

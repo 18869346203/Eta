@@ -1112,6 +1112,12 @@
   <string name="mcp_server_url">伺服器位址</string>
   <string name="mcp_bearer_optional">Bearer Token（選填）</string>
   <string name="mcp_connecting">正在連線…</string>
+  <string name="mcp_test_connection">測試連線</string>
+  <string name="mcp_testing">測試中…</string>
+  <string name="mcp_test_connected">已連線</string>
+  <string name="mcp_test_failed">未連線</string>
+  <string name="mcp_test_failed_reason">未連線（%1$s）</string>
+  <string name="mcp_test_summary">連線 %1$d/%2$d</string>
   <string name="mcp_name_required">請輸入伺服器名稱</string>
   <string name="mcp_server_added">伺服器已新增，發現 %1$d 個工具</string>
   <string name="mcp_server_added_truncated">伺服器已新增，已匯入 %1$d 個工具（目錄超出上限已截斷）</string>

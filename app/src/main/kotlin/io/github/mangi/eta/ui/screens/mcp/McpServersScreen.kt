@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +75,7 @@ import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.MiuixSecureTextField
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
+import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.coui.CouiButton
 import io.github.mangi.eta.ui.components.coui.CouiButtonRole
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
@@ -213,6 +216,39 @@ internal fun McpServersScreen(
         }
     }
 
+    var testingServers by remember { mutableStateOf(false) }
+    val serverTestStates = remember { mutableStateMapOf<String, McpTestState>() }
+    val onTestServers: () -> Unit = {
+        if (!testingServers && servers.isNotEmpty()) {
+            scope.launch {
+                testingServers = true
+                serverTestStates.clear()
+                var connected = 0
+                // 逐个测，别同时打所有服务：手机上一个超时会拖住其余结果
+                servers.forEach { server ->
+                    serverTestStates[server.id] = McpTestState.Testing
+                    val outcome = withContext(Dispatchers.IO) {
+                        runCatching {
+                            McpServerManager.discover(server, McpServerRepository.bearerToken(server.id))
+                        }
+                    }
+                    val state = outcome.fold(
+                        onSuccess = { McpTestState.Connected },
+                        onFailure = { McpTestState.Failed(it.message?.take(60)) },
+                    )
+                    if (state == McpTestState.Connected) connected += 1
+                    serverTestStates[server.id] = state
+                }
+                testingServers = false
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.mcp_test_summary, connected, servers.size),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
             CouiScaffoldPage(
@@ -274,11 +310,21 @@ internal fun McpServersScreen(
                 CouiPreferenceGroup(
                     title = stringResource(R.string.mcp_configured_servers, servers.size),
                     headerActions = {
-                        if (totalTools > 0) {
-                            GroupBatchTogglePill(
-                                allEnabled = allServersToolsEnabled,
-                                onToggleAll = onToggleAllServersTools,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            McpTestAllPill(
+                                testing = testingServers,
+                                enabled = servers.isNotEmpty(),
+                                onClick = onTestServers,
                             )
+                            if (totalTools > 0) {
+                                GroupBatchTogglePill(
+                                    allEnabled = allServersToolsEnabled,
+                                    onToggleAll = onToggleAllServersTools,
+                                )
+                            }
                         }
                     },
                 ) {
@@ -305,13 +351,20 @@ internal fun McpServersScreen(
                                 R.string.mcp_server_row_summary
                             }
                             item(key = server.id) {
+                                val baseSummary = stringResource(
+                                    summaryRes,
+                                    server.activeTools.size,
+                                    server.tools.size,
+                                )
+                                val testState = serverTestStates[server.id]
                                 CouiPreference(
                                     title = server.name,
-                                    summary = stringResource(
-                                        summaryRes,
-                                        server.activeTools.size,
-                                        server.tools.size,
-                                    ),
+                                    summary = mcpServerSummary(baseSummary, testState),
+                                    summaryColor = when (testState) {
+                                        is McpTestState.Connected -> StatusSuccess
+                                        is McpTestState.Failed -> MiuixTheme.colorScheme.error
+                                        else -> Color.Unspecified
+                                    },
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
                                 )
                             }
@@ -404,6 +457,11 @@ internal fun McpServersScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             SmallTitle(stringResource(R.string.mcp_configured_servers, servers.size))
                         }
+                        McpTestAllPill(
+                            testing = testingServers,
+                            enabled = servers.isNotEmpty(),
+                            onClick = onTestServers,
+                        )
                         if (totalTools > 0) {
                             GroupBatchTogglePill(
                                 allEnabled = allServersToolsEnabled,
@@ -437,10 +495,13 @@ internal fun McpServersScreen(
                                 }
                                 ArrowPreference(
                                     title = server.name,
-                                    summary = stringResource(
-                                        summaryRes,
-                                        server.activeTools.size,
-                                        server.tools.size,
+                                    summary = mcpServerSummary(
+                                        stringResource(
+                                            summaryRes,
+                                            server.activeTools.size,
+                                            server.tools.size,
+                                        ),
+                                        serverTestStates[server.id],
                                     ),
                                     onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
                                 )
@@ -1250,4 +1311,59 @@ private fun McpDiscoveryTruncation.summaryRes(): Int = when (this) {
     McpDiscoveryTruncation.PAGE_LIMIT -> R.string.mcp_tools_truncated_page_limit
     McpDiscoveryTruncation.SIZE_LIMIT -> R.string.mcp_tools_truncated_size_limit
     McpDiscoveryTruncation.CURSOR_LOOP -> R.string.mcp_tools_truncated_cursor_loop
+}
+
+/** MCP 连通测试的单个结果。 */
+private sealed interface McpTestState {
+    data object Testing : McpTestState
+    data object Connected : McpTestState
+    data class Failed(val reason: String?) : McpTestState
+}
+
+/**
+ * 列表上方的「测试连通」入口。
+ *
+ * 点一次逐个探测：每个服务走一遍 `McpServerManager.discover`（initialize + tools/list），
+ * 结果写回 [serverTestStates]，行摘要末尾就会带上「已连通 / 未连通」。
+ * 用自绘文字胶囊而不是 TextButton，两个主题下都能直接控制颜色与禁用态。
+ */
+@Composable
+private fun McpTestAllPill(
+    testing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (testing) R.string.mcp_testing else R.string.mcp_test_connection)
+    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
+    val active = enabled && !testing
+    val tint = when {
+        !active -> MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.5f)
+        isCoui -> MiuixTheme.colorScheme.primary
+        else -> MiuixTheme.colorScheme.primary
+    }
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2,
+        color = tint,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = active, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
+}
+
+/** 行摘要末尾追加连通状态；没测过就保持原样。 */
+@Composable
+private fun mcpServerSummary(base: String, state: McpTestState?): String = when (state) {
+    null -> base
+    McpTestState.Testing -> base + " · " + stringResource(R.string.mcp_testing)
+    McpTestState.Connected -> base + " · " + stringResource(R.string.mcp_test_connected)
+    is McpTestState.Failed -> {
+        val detail = state.reason?.takeIf { it.isNotBlank() }
+        base + " · " + if (detail != null) {
+            stringResource(R.string.mcp_test_failed_reason, detail)
+        } else {
+            stringResource(R.string.mcp_test_failed)
+        }
+    }
 }
