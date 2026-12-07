@@ -105,8 +105,12 @@ import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -223,26 +227,36 @@ internal fun McpServersScreen(
             scope.launch {
                 testingServers = true
                 serverTestStates.clear()
-                var connected = 0
-                // 逐个测，别同时打所有服务：手机上一个超时会拖住其余结果
-                servers.forEach { server ->
-                    serverTestStates[server.id] = McpTestState.Testing
-                    val outcome = withContext(Dispatchers.IO) {
-                        runCatching {
-                            McpServerManager.discover(server, McpServerRepository.bearerToken(server.id))
+                val snapshot = servers
+                snapshot.forEach { serverTestStates[it.id] = McpTestState.Testing }
+                // 并发探测：每个服务各自 async，互不拖累；单个服务 20 秒兜底。
+                val results = coroutineScope {
+                    snapshot.map { server ->
+                        async(Dispatchers.IO) {
+                            val outcome = runCatching {
+                                withTimeout(20_000L) {
+                                    // refresh = discover(initialize + tools/list) + 写库：
+                                    // 连得通就顺手把工具列表刷新，行里的 x/y 也跟着更新
+                                    McpServerManager.refresh(server.id)
+                                }
+                            }
+                            server.id to outcome.fold(
+                                onSuccess = { McpTestState.Connected },
+                                onFailure = { failure ->
+                                    McpTestState.Failed(
+                                        failure.message?.take(120) ?: failure.javaClass.simpleName,
+                                    )
+                                },
+                            )
                         }
-                    }
-                    val state = outcome.fold(
-                        onSuccess = { McpTestState.Connected },
-                        onFailure = { McpTestState.Failed(it.message?.take(60)) },
-                    )
-                    if (state == McpTestState.Connected) connected += 1
-                    serverTestStates[server.id] = state
+                    }.awaitAll()
                 }
+                results.forEach { (id, state) -> serverTestStates[id] = state }
                 testingServers = false
+                val connected = results.count { it.second == McpTestState.Connected }
                 Toast.makeText(
                     context,
-                    resources.getString(R.string.mcp_test_summary, connected, servers.size),
+                    resources.getString(R.string.mcp_test_summary, connected, snapshot.size),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
