@@ -53,7 +53,13 @@ internal object WorkspaceRoot {
     fun resolve(context: Context): File {
         val custom = custom(context)
         if (custom.isNotBlank()) return File(custom)
-        return File(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        val root = File(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        // 设备上这个目录由 root 创建；若当前进程拿不到（未授权 root、或测试环境），
+        // 回落到 App 私有 workspace，避免整个文件区因为一个 mkdirs 失败就打不开。
+        if (!root.isDirectory && !root.mkdirs() && !root.isDirectory) {
+            return TerminalPrivateStorage.workspace(context.filesDir)
+        }
+        return root
     }
 
     /**

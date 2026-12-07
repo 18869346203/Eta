@@ -77,9 +77,9 @@ class RootlessDeviceToolsTest {
                 rootAvailable = { true }, colorOs = { false },
             )
             val result = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
-            assertEquals("MEMORY_SOURCE_REMOVED", result.getJSONObject("system_memory").getString("code"))
+            assertEquals("DEVICE_UNSUPPORTED", result.getJSONObject("system_memory").getString("code"))
             val personalContext = tools.execute("create_note", JSONObject().put("content", "测试"))!!
-            assertEquals("MEMORY_SOURCE_REMOVED", JSONObject(personalContext.content).getString("code"))
+            assertEquals("DEVICE_UNSUPPORTED", JSONObject(personalContext.content).getString("code"))
             assertTrue(personalContext.sensitive)
         }
     }
