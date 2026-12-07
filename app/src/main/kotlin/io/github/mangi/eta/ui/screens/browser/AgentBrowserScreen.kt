@@ -156,6 +156,13 @@ internal fun AgentBrowserScreen(
                         launchBrowserAction { session.reloadFromUser() }
                     }
                 },
+                onToggleDesktopMode = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    launchBrowserAction {
+                        session.setDesktopModeFromUser(context.applicationContext, !snapshot.isDesktopMode)
+                    }
+                },
                 onOpenExternal = {
                     if (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://")) {
                         try {

@@ -1647,4 +1647,6 @@
   <string name="diag_patrol_custom_close">关闭</string>
   <string name="diag_patrol_custom_copy_path">复制规则文件路径</string>
   <string name="diag_patrol_custom_copied_path">已复制规则文件路径</string>
+  <string name="browser_switch_desktop_site">Desktop site</string>
+  <string name="browser_switch_mobile_site">Mobile site</string>
 </resources>

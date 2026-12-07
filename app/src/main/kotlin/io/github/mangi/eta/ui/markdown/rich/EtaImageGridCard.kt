@@ -58,7 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 2×2 带标题图片网格组件：
  * - 统一通过 [rememberChatImageState] 解码本地图、AI 生图、data:image 与 OkHttp 网络图；
  * - 接入 [LocalChatImagePreviewer] 原位共享边界全屏预览；
- * - 单图按原图真实宽高比自适应（高度封顶 300dp）并将图注置于图下；2~4 张采用 2×2 网格与图内角标。
+ * - 单图按原图真实宽高比自适应（高度封顶 300dp）并将图注置于图下；多图按每行 2 张铺开（最多 9 张）。
  */
 @Composable
 internal fun EtaImageGridCard(
@@ -66,7 +66,7 @@ internal fun EtaImageGridCard(
     style: MarkdownStyle,
     modifier: Modifier = Modifier,
 ) {
-    val visibleItems = remember(spec.items) { spec.items.take(4) }
+    val visibleItems = remember(spec.items) { spec.items.take(9) }
     if (visibleItems.isEmpty()) return
 
     val isSingle = visibleItems.size == 1
