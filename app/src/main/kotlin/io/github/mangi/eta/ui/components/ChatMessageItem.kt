@@ -175,7 +175,10 @@ internal fun rememberDataUrlBitmap(dataUrl: String): ImageBitmap? =
 internal fun rememberChatImageBitmap(
     source: String,
     maxDimensionPx: Int = 1600,
+    referer: String? = null,
+    fallbackUrl: String? = null,
 ): ImageBitmap? {
+    val imageContext = androidx.compose.ui.platform.LocalContext.current
     val cacheKey = remember(source, maxDimensionPx) { "$maxDimensionPx|$source" }
     val cached = remember(cacheKey) {
         chatImageBitmapCache.get(cacheKey)
@@ -186,11 +189,19 @@ internal fun rememberChatImageBitmap(
             }
     }
     var asyncBitmap by remember(cacheKey) { mutableStateOf(cached) }
-    LaunchedEffect(cacheKey) {
+    LaunchedEffect(cacheKey, referer, fallbackUrl) {
         if (asyncBitmap != null || source.isBlank() || source.startsWith("data:", ignoreCase = true)) return@LaunchedEffect
         val decoded = withContext(Dispatchers.IO) {
             if (source.startsWith("http://", ignoreCase = true) || source.startsWith("https://", ignoreCase = true)) {
-                decodeRemoteBitmap(source, maxDimensionPx)
+                // 统一走 ChatNetworkImageLoader：自动补防盗链 Referer、复用浏览器 Cookie、
+                // 原图挂了用 fallback 缩略图兜底，并与磁盘缓存共用。
+                io.github.mangi.eta.ui.components.chat.ChatNetworkImageLoader.loadBitmap(
+                    context = imageContext,
+                    url = source,
+                    maxDimensionPx = maxDimensionPx,
+                    referer = referer,
+                    fallbackUrl = fallbackUrl,
+                )
             } else {
                 decodeLocalFileBitmap(source, maxDimensionPx)
             }
