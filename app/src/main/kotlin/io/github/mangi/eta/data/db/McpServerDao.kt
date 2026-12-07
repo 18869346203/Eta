@@ -46,6 +46,14 @@ internal interface McpServerDao : ChunkedTextDao {
     @Query("DELETE FROM mcp_servers")
     suspend fun deleteAllRows()
 
+    /** 删除服务器时连同分块正文一起清掉，避免同名重建后读到旧缓存。 */
+    @Transaction
+    suspend fun deleteWithChunks(id: String): Int {
+        deleteTextChunks("mcp_servers", id, "tools")
+        deleteTextChunks("mcp_servers", id, "enabled_tools")
+        return delete(id)
+    }
+
     suspend fun storeServer(row: McpServerEntity): McpServerEntity = row.copy(
         toolsJson = storeText("mcp_servers", row.id, "tools", row.toolsJson),
         enabledToolNamesJson = storeText("mcp_servers", row.id, "enabled_tools", row.enabledToolNamesJson),
