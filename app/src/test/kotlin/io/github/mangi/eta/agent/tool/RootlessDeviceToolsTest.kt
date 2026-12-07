@@ -79,7 +79,8 @@ class RootlessDeviceToolsTest {
             val result = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
             assertEquals("DEVICE_UNSUPPORTED", result.getJSONObject("system_memory").getString("code"))
             val personalContext = tools.execute("create_note", JSONObject().put("content", "测试"))!!
-            assertEquals("DEVICE_UNSUPPORTED", JSONObject(personalContext.content).getString("code"))
+            // create_note 属于记忆类工具，本 fork 已移除记忆源 → MEMORY_SOURCE_REMOVED
+            assertEquals("MEMORY_SOURCE_REMOVED", JSONObject(personalContext.content).getString("code"))
             assertTrue(personalContext.sensitive)
         }
     }
