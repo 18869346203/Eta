@@ -4,7 +4,10 @@ on:
   push:
     branches:
       - main
-    tags:
+    # 本 fork 的 Release 由 fork-release.yml 负责，打 tag 不再触发这套上游流程：
+    # 它需要 ETA_RELEASE_KEYSTORE_BASE64（本仓库用的是 ETA_KEYSTORE_B64），
+    # 且内置 lint/单测已与当前数据类漂移，每次发版都会平白报失败。
+    tags-ignore:
       - "v*"
   workflow_dispatch:
 
