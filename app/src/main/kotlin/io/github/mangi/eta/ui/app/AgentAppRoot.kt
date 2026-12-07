@@ -78,6 +78,7 @@ import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.SettingsScreen
 import io.github.mangi.eta.ui.components.CharacterAvatar
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
+import io.github.mangi.eta.ui.components.SafeUriHandlerHost
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.RoleplayChatUi
@@ -515,6 +516,7 @@ fun AgentAppRoot(
     } else {
         NavSwipeDirection.LeftToRight
     }
+    SafeUriHandlerHost {
     ChatImagePreviewHost {
         val previewer = LocalChatImagePreviewer.current
         val activeRoute = backStack.lastOrNull()
@@ -1117,6 +1119,7 @@ fun AgentAppRoot(
                     }
             }
         }
+    }
     }
 
     when (LocalUiStyle.current) {
