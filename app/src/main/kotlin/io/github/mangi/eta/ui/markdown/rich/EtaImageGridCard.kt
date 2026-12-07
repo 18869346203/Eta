@@ -161,6 +161,8 @@ private fun SingleImageBlock(
         source = item.url,
         maxDimensionPx = 1400,
         retryNonce = retryNonce,
+        referer = item.referer,
+        fallbackUrl = item.fallbackUrl,
     )
     val sourceHost = remember(item.url) {
         if (ChatNetworkImageLoader.isHttpUrl(item.url)) {
@@ -258,6 +260,8 @@ private fun GridImageTile(
         source = item.url,
         maxDimensionPx = 1200,
         retryNonce = retryNonce,
+        referer = item.referer,
+        fallbackUrl = item.fallbackUrl,
     )
     ImageTileFrame(
         item = item,

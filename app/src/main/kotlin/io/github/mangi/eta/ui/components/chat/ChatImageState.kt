@@ -32,6 +32,8 @@ internal fun rememberChatImageState(
     source: String,
     maxDimensionPx: Int = 1600,
     retryNonce: Int = 0,
+    referer: String? = null,
+    fallbackUrl: String? = null,
 ): ChatImageLoadState {
     val cacheKey = remember(source, maxDimensionPx) { "$maxDimensionPx|$source" }
     val initialState = remember(cacheKey, retryNonce) {
@@ -62,7 +64,7 @@ internal fun rememberChatImageState(
     }
     var state by remember(cacheKey, retryNonce) { mutableStateOf(initialState) }
     val appContext = LocalContext.current.applicationContext
-    LaunchedEffect(cacheKey, retryNonce) {
+    LaunchedEffect(cacheKey, retryNonce, referer, fallbackUrl) {
         if (state !is ChatImageLoadState.Loading) return@LaunchedEffect
         val decoded = if (ChatNetworkImageLoader.isHttpUrl(source)) {
             ChatNetworkImageLoader.loadBitmap(
@@ -70,6 +72,9 @@ internal fun rememberChatImageState(
                 url = source,
                 maxDimensionPx = maxDimensionPx,
                 forceRefresh = retryNonce > 0,
+                // 画廊里的图常来自有防盗链的图站：带 Referer，原图挂了用缩略图兜底
+                referer = referer,
+                fallbackUrl = fallbackUrl,
             )
         } else {
             withContext(Dispatchers.IO) { decodeLocalFileBitmap(source, maxDimensionPx) }

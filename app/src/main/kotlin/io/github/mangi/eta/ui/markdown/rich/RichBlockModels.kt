@@ -71,6 +71,10 @@ internal data class ImageGridItemSpec(
     val url: String,
     val caption: String? = null,
     val aspectRatio: Float? = null,
+    /** 防盗链需要的 Referer。 */
+    val referer: String? = null,
+    /** 原图加载失败时的缩略图兜底。 */
+    val fallbackUrl: String? = null,
 )
 
 @Immutable

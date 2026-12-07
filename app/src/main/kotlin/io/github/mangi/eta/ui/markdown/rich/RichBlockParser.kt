@@ -213,7 +213,7 @@ internal object RichBlockParser {
                     .trim().trim('-', '—', '|', ':', '：', ' ', '\t')
                     .takeIf { it.isNotBlank() }
                 ImageGridItemSpec(url = url, caption = caption)
-            }.take(4)
+            }.take(9)
             return ImageGridSpec(title = null, items = items).takeIf { items.isNotEmpty() }
         }
         val root = runCatching { json.parseToJsonElement(trimmed) }.getOrNull() ?: return null
@@ -248,16 +248,20 @@ internal object RichBlockParser {
                         val caption = elem.stringProp("caption", "alt", "title", "label", "description", "desc", "text")
                         val ratio = elem.floatProp("aspectRatio", "ratio")
                             ?.takeIf { it.isFinite() && it > 0.1f && it < 10f }
+                        val referer = elem.stringProp("referer", "referrer")
+                        val fallback = elem.stringProp("fallback_url", "fallbackUrl", "fallback", "thumbnail")
                         ImageGridItemSpec(
                             url = url,
                             caption = caption,
                             aspectRatio = ratio,
+                            referer = referer,
+                            fallbackUrl = fallback,
                         )
                     }
                     else -> null
                 }
             }
-            .take(4)
+            .take(9)
         if (items.isEmpty()) return null
         return ImageGridSpec(title = title, items = items)
     }
