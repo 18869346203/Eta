@@ -113,7 +113,8 @@ class AgentHistoryRetentionTest {
             AgentRuntimeWire.RunResult("broken", true, "完成", transcript = transcript), System.currentTimeMillis())
         AgentRuntimeResultStore.add(context, run)
         EtaDatabase.get(context).openHelper.writableDatabase.execSQL("DELETE FROM agent_text_chunks WHERE chunk_index = 1")
-        assertThrows(IllegalStateException::class.java) { AgentRuntimeResultStore.list(context) }
+        // 缺失分块会让存储的 JSON 变成半截，解码阶段抛 JsonDecodingException（仍属失败而不是静默返回空）
+        assertThrows(Exception::class.java) { AgentRuntimeResultStore.list(context) }
         assertThrows(Exception::class.java) { AgentConversationCodec.decodeTranscript("[invalid]") }
     }
 

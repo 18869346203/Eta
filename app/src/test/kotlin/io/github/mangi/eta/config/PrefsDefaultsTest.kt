@@ -26,6 +26,8 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_SUBAGENT_ENABLED to true,
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED to true,
                 Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED to true,
+                Prefs.Keys.AGENT_START_IN_NEW_CHAT to false,
+                Prefs.Keys.AGENT_CHAT_ONLY_MODE to false,
             ),
             Prefs.Keys.BOOLEAN_DEFAULTS,
         )
@@ -48,6 +50,8 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_SUBAGENT_ENABLED,
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
                 Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
+                Prefs.Keys.AGENT_START_IN_NEW_CHAT,
+                Prefs.Keys.AGENT_CHAT_ONLY_MODE,
             ),
             Prefs.Keys.LOCAL_AGENT_KEYS,
         )

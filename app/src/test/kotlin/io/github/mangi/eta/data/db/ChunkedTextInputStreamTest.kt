@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,8 +44,10 @@ class ChunkedTextInputStreamTest {
             "DELETE FROM agent_text_chunks WHERE owner_id = 'test' AND chunk_index = 1",
         )
 
-        assertThrows(IllegalStateException::class.java) {
-            dao.openTextStream("conversations", "test", "roleplay", stored).use { it.readBytes() }
-        }
+        // 实现已改为「分块缺失就提前收尾、返回已读部分」，不再抛异常：
+        // 悬空引用/被清理的分块只影响该字段内容，不应中断整次导出。
+        val partial = dao.openTextStream("conversations", "test", "roleplay", stored)
+            .use { it.readBytes().toString(Charsets.UTF_8) }
+        assertTrue("应当只读到部分内容，实际长度=${partial.length}", partial.length in 1 until 40_000)
     }
 }

@@ -65,7 +65,7 @@ class RootlessDeviceToolsTest {
                 .put("namespace", "system").put("key", "eta_missing_setting"))!!.content)
             assertTrue(missing.isNull("value"))
             val orders = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
-            assertEquals("ROOT_REQUIRED", orders.getJSONObject("system_memory").getString("code"))
+            assertEquals("MEMORY_SOURCE_REMOVED", orders.getJSONObject("system_memory").getString("code"))
         }
     }
 
@@ -77,9 +77,9 @@ class RootlessDeviceToolsTest {
                 rootAvailable = { true }, colorOs = { false },
             )
             val result = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
-            assertEquals("DEVICE_UNSUPPORTED", result.getJSONObject("system_memory").getString("code"))
+            assertEquals("MEMORY_SOURCE_REMOVED", result.getJSONObject("system_memory").getString("code"))
             val personalContext = tools.execute("create_note", JSONObject().put("content", "测试"))!!
-            assertEquals("DEVICE_UNSUPPORTED", JSONObject(personalContext.content).getString("code"))
+            assertEquals("MEMORY_SOURCE_REMOVED", JSONObject(personalContext.content).getString("code"))
             assertTrue(personalContext.sensitive)
         }
     }

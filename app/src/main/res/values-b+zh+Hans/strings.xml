@@ -1547,7 +1547,7 @@
   <string name="scheduled_notification_gui_ready_title">定时任务就绪：%1$s</string>
   <string name="scheduled_action_run_now">立即试跑</string>
   <string name="scheduled_action_stop">停止运行</string>
-  <string name="route_skills">技能</string>
+  <string name="route_skills">Skills</string>
     <string name="prompt_action_apply">套用</string>
     <string name="prompt_edit_diff_group">改前 / 改后</string>
     <string name="prompt_edit_diff_hide">收起差异</string>
