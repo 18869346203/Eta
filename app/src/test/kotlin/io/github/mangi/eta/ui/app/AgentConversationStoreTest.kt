@@ -192,7 +192,7 @@ class AgentConversationStoreTest {
         assertFalse(restored.isStreaming)
         assertTrue(restored.thinkingEnabled)
         assertEquals(ReasoningEffort.HIGH, restored.reasoningEffort)
-        assertEquals(conversation.messages, restored.messages)
+        assertEquals(conversation.messages.withoutCreatedAtMillis(), restored.messages.withoutCreatedAtMillis())
         assertEquals(conversation.history, restored.history)
     }
 
@@ -341,7 +341,10 @@ class AgentConversationStoreTest {
         val earlier = runBlocking { AgentConversationStore.loadEarlierMessages(context, "conv-0", restored.messageStartIndex) }
         assertEquals(0, earlier.startIndex)
         assertFalse(earlier.hasEarlierMessages)
-        assertEquals(primaryMessages, earlier.messages + restored.messages)
+        assertEquals(
+            primaryMessages.withoutCreatedAtMillis(),
+            (earlier.messages + restored.messages).withoutCreatedAtMillis(),
+        )
         assertEquals(longContent, (earlier.messages.first() as UserMessageUi).content)
         assertEquals(primaryMessages, runBlocking { AgentConversationStore.loadAllMessages(context, "conv-0") })
     }

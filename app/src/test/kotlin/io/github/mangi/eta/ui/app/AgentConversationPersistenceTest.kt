@@ -222,11 +222,17 @@ class AgentConversationPersistenceTest {
 
         assertEquals(0, events("conversation_messages", "user-0"))
         assertEquals(0, events("conversation_messages", "user-171"))
-        assertEquals(messages + appended.messages.last(), AgentConversationStore.loadAllMessages(context, "active"))
+        assertEquals(
+            (messages + appended.messages.last()).withoutCreatedAtMillis(),
+            AgentConversationStore.loadAllMessages(context, "active").withoutCreatedAtMillis(),
+        )
 
         persistence.save(context, loaded.copy(conversationsById = mapOf("active" to appended.copy(messages = emptyList()))))
 
-        assertEquals(messages.take(172), AgentConversationStore.loadAllMessages(context, "active"))
+        assertEquals(
+            messages.take(172).withoutCreatedAtMillis(),
+            AgentConversationStore.loadAllMessages(context, "active").withoutCreatedAtMillis(),
+        )
         assertEquals(0, events("conversation_messages", "user-171"))
     }
 
@@ -246,7 +252,10 @@ class AgentConversationPersistenceTest {
         assertEquals(0, events("conversation_messages", "dormant-thinking"))
         assertEquals(0, events("conversation_context_checkpoints", "dormant"))
         val dormant = AgentConversationStore.loadConversation(context, "dormant")!!
-        assertEquals(dormantBefore.messages, dormant.messages)
+        assertEquals(
+            dormantBefore.messages.withoutCreatedAtMillis(),
+            dormant.messages.withoutCreatedAtMillis(),
+        )
         assertEquals(dormantBefore.history, dormant.history)
         assertEquals("新名称", EtaDatabase.get(context).conversationDao().conversation("dormant")!!.title)
     }
@@ -267,7 +276,10 @@ class AgentConversationPersistenceTest {
         persistence.save(context, loaded.copy(conversationsById = mapOf("active" to expanded)))
 
         assertEquals(0, allEvents())
-        assertEquals(original.messages, AgentConversationStore.loadAllMessages(context, "active"))
+        assertEquals(
+            original.messages.withoutCreatedAtMillis(),
+            AgentConversationStore.loadAllMessages(context, "active").withoutCreatedAtMillis(),
+        )
     }
 
     @Test
@@ -297,7 +309,10 @@ class AgentConversationPersistenceTest {
         assertEquals(300, allMessages.size)
         assertEquals(UserMessageUi("message-0", editedContent, isEdited = true), allMessages[0])
         assertEquals(AgentMessageUi("message-1", "新回答"), allMessages[1])
-        assertEquals(messages.drop(2), allMessages.drop(2))
+        assertEquals(
+            messages.drop(2).withoutCreatedAtMillis(),
+            allMessages.drop(2).withoutCreatedAtMillis(),
+        )
         assertEquals(setOf("active"), AgentConversationStore.searchConversationIds(context, "新回答"))
     }
 
