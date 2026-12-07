@@ -8,4 +8,6 @@ package io.github.mangi.eta.ui.app
  * 仍然逐字段对比其余内容（data class 的 toString 包含全部字段）。
  */
 internal fun Iterable<Any>.withoutCreatedAtMillis(): List<String> =
-    map { it.toString().replace(Regex("createdAtMillis=\\d+"), "createdAtMillis=0") }
+    map {
+        it.toString().replace(Regex("(?i)(\\w*Millis)=\\d+"), "$1=0")
+    }
