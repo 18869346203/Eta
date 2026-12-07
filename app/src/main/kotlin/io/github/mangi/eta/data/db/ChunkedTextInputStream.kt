@@ -47,16 +47,12 @@ private class ChunkedTextInputStream(
     private fun ensureChunk(): Boolean {
         while (position == chunk.size && !ended) {
             if (!cursor.moveToNext()) {
-                // 分块不足：不再断言，直接结束。
-                ended = true
-                chunk = byteArrayOf()
-                break
+                // 分块不足：必须报错，不能静默返回半截内容——备份导出会写出一份被截断的数据。
+                throw IllegalStateException("CHUNK_MISSING")
             }
-            // 块序不符或超出声明数量时停止，保留已读内容。
             if (cursor.getInt(0) != chunkCount || chunkCount >= expectedCount) {
-                ended = true
-                chunk = byteArrayOf()
-                break
+                // 块序不符 / 超出声明数量：同样视为数据损坏。
+                throw IllegalStateException("CHUNK_MISSING")
             }
             val text = cursor.getString(1)
             textLength += text.length
