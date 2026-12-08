@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_page_title">本地诊断</string>
+    <string name="crash_page_subtitle">仅保存在本机，不采集日志正文或原始 trace。复制或分享前请检查；分享仅发送给你选择的应用。</string>
+    <string name="crash_page_default_headline">最近一份本地报告（如有）</string>
+    <string name="crash_action_copy">复制报告</string>
+    <string name="crash_action_share">分享报告…</string>
+    <string name="crash_action_restart">返回 Eta</string>
+    <string name="crash_copied_toast">已复制到剪贴板</string>
+    <string name="crash_share_failed">无法打开或分享诊断</string>
+    <string name="crash_action_clear">删除本地报告及导出文件</string>
+    <string name="crash_clear_failed">部分诊断文件未能删除</string>
+</resources>

@@ -23,10 +23,12 @@ internal object AndroidAgentLogger : AgentLogger {
     }
 
     override fun info(message: String) {
+        CrashReportStore.recordBreadcrumb("INFO")
         Log.i(ModuleConfig.TAG, message)
     }
 
     override fun warn(message: String) {
+        CrashReportStore.recordBreadcrumb("WARN")
         Log.w(ModuleConfig.TAG, message)
     }
 
@@ -41,6 +43,7 @@ internal object AndroidAgentLogger : AgentLogger {
     }
 
     override fun error(message: String, throwable: Throwable?) {
+        CrashReportStore.recordBreadcrumb("ERROR")
         if (throwable == null) {
             Log.e(ModuleConfig.TAG, message)
         } else {

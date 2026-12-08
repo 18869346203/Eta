@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_page_title">Local diagnostics</string>
+    <string name="crash_page_subtitle">Stored only on this device. Messages and raw traces are omitted. Review before copying or sharing; sharing sends data only to the app you choose.</string>
+    <string name="crash_page_default_headline">Latest local report (if available)</string>
+    <string name="crash_action_copy">Copy report</string>
+    <string name="crash_action_share">Share report…</string>
+    <string name="crash_action_restart">Return to Eta</string>
+    <string name="crash_copied_toast">Copied to clipboard</string>
+    <string name="crash_share_failed">Unable to open or share diagnostics</string>
+    <string name="crash_action_clear">Delete local reports and exports</string>
+    <string name="crash_clear_failed">Some diagnostic files could not be deleted</string>
+</resources>

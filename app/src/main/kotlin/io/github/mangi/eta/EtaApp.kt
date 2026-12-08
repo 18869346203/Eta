@@ -48,12 +48,16 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
 
     override fun onCreate() {
         super.onCreate()
+        // The diagnostic viewer must not restore backups or initialize the failing runtime.
+        if (Application.getProcessName() == "$packageName:crash") return
+        runCatching { io.github.mangi.eta.core.CrashReportStore.install(this) }
         // 全量备份还原必须在 Room / DataStore 打开前落地，否则打开的是旧库。
         runCatching { io.github.mangi.eta.data.repository.EtaFullBackupArchive.applyPendingRestore(this) }
         Prefs.initLocal(this)
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
             return
         }
+        applicationScope.launch { io.github.mangi.eta.core.CrashReportStore.checkSystemExitCrash(this@EtaApp) }
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }

@@ -923,6 +923,14 @@ private fun SettingsPageContent(
                     )
                     CouiIconDivider()
                     CouiPreference(
+                        title = stringResource(R.string.crash_page_title),
+                        icon = { CouiSettingsIcon(Icons.Rounded.BugReport, SettingsIconColors.Blue) },
+                        onClick = {
+                            runCatching { context.startActivity(Intent(context, io.github.mangi.eta.ui.screens.crash.CrashReportActivity::class.java)) }
+                                .onFailure { Toast.makeText(context, R.string.crash_share_failed, Toast.LENGTH_SHORT).show() }
+                        },
+                    )
+                    CouiPreference(
                         title = stringResource(R.string.ui_about_update_title),
                         summary = if (checkingUpdate) {
                             stringResource(R.string.ui_about_update_checking)
@@ -1315,6 +1323,14 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.ui_about_version_title),
                             summary = appVersionSummary,
                             startAction = { SettingsIcon(Icons.Rounded.Info) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.crash_page_title),
+                            startAction = { SettingsIcon(Icons.Rounded.BugReport) },
+                            onClick = {
+                                runCatching { context.startActivity(Intent(context, io.github.mangi.eta.ui.screens.crash.CrashReportActivity::class.java)) }
+                                    .onFailure { Toast.makeText(context, R.string.crash_share_failed, Toast.LENGTH_SHORT).show() }
+                            },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.ui_about_update_title),
