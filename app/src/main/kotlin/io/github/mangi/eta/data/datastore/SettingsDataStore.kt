@@ -17,6 +17,9 @@ import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.data.model.ChatMessageSurfaceStyle
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.AutoBackupSettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
@@ -201,6 +204,13 @@ internal object SettingsDataStore {
     private val APPEARANCE_PREDICTIVE_BACK_ENABLED =
         booleanPreferencesKey("appearance_predictive_back_enabled")
     private val APPEARANCE_INTERFACE_SCALE = floatPreferencesKey("appearance_interface_scale")
+    private val CHAT_BACKGROUND_TYPE = stringPreferencesKey("chat_background_type")
+    private val CHAT_BACKGROUND_PRESET_ID = stringPreferencesKey("chat_background_preset_id")
+    private val CHAT_BACKGROUND_CUSTOM_IMAGE_PATH = stringPreferencesKey("chat_background_custom_image_path")
+    private val CHAT_BACKGROUND_BLUR_DP = floatPreferencesKey("chat_background_blur_dp")
+    private val CHAT_BACKGROUND_DIM_ALPHA = floatPreferencesKey("chat_background_dim_alpha")
+    private val CHAT_BACKGROUND_SURFACE_STYLE = stringPreferencesKey("chat_background_surface_style")
+    private val CHAT_BACKGROUND_CARD_ALPHA = floatPreferencesKey("chat_background_card_alpha")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -354,6 +364,12 @@ internal object SettingsDataStore {
         }
     }
 
+    suspend fun updateChatBackgroundSettings(transform: (ChatBackgroundSettings) -> ChatBackgroundSettings) {
+        updateAppearanceSettings { appearance ->
+            appearance.copy(chatBackground = normalizeChatBackground(transform(appearance.chatBackground)))
+        }
+    }
+
     suspend fun selectUiStyle(style: AppearanceUiStyle) {
         ensureInitialized()
         dataStore.edit { prefs ->
@@ -407,8 +423,33 @@ internal object SettingsDataStore {
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: 1f,
+            chatBackground = readChatBackground(),
         ).normalized(),
     )
+
+    private fun Preferences.readChatBackground(): ChatBackgroundSettings {
+        val defaults = ChatBackgroundSettings()
+        return normalizeChatBackground(
+            ChatBackgroundSettings(
+                type = ChatBackgroundType.fromPersistedValue(this[CHAT_BACKGROUND_TYPE]),
+                presetId = this[CHAT_BACKGROUND_PRESET_ID] ?: defaults.presetId,
+                customImagePath = this[CHAT_BACKGROUND_CUSTOM_IMAGE_PATH],
+                blurDp = this[CHAT_BACKGROUND_BLUR_DP] ?: defaults.blurDp,
+                dimAlpha = this[CHAT_BACKGROUND_DIM_ALPHA] ?: defaults.dimAlpha,
+                surfaceStyle = ChatMessageSurfaceStyle.fromPersistedValue(this[CHAT_BACKGROUND_SURFACE_STYLE]),
+                cardAlpha = this[CHAT_BACKGROUND_CARD_ALPHA] ?: defaults.cardAlpha,
+            ),
+        )
+    }
+
+    private fun normalizeChatBackground(settings: ChatBackgroundSettings): ChatBackgroundSettings {
+        val defaults = ChatBackgroundSettings()
+        return settings.copy(
+            blurDp = settings.blurDp.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: defaults.blurDp,
+            dimAlpha = settings.dimAlpha.takeIf { it.isFinite() }?.coerceIn(0f, 0.65f) ?: defaults.dimAlpha,
+            cardAlpha = settings.cardAlpha.takeIf { it.isFinite() }?.coerceIn(0.55f, 0.96f) ?: defaults.cardAlpha,
+        )
+    }
 
     private fun MutablePreferences.putAppearance(settings: AppearanceSettings) {
         val currentStyle = AppearanceUiStyle.fromPersistedValue(this[APPEARANCE_UI_STYLE])
@@ -426,5 +467,13 @@ internal object SettingsDataStore {
         this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
+        val background = normalizeChatBackground(settings.chatBackground)
+        this[CHAT_BACKGROUND_TYPE] = background.type.persistedValue
+        this[CHAT_BACKGROUND_PRESET_ID] = background.presetId
+        putOrRemove(CHAT_BACKGROUND_CUSTOM_IMAGE_PATH, background.customImagePath)
+        this[CHAT_BACKGROUND_BLUR_DP] = background.blurDp
+        this[CHAT_BACKGROUND_DIM_ALPHA] = background.dimAlpha
+        this[CHAT_BACKGROUND_SURFACE_STYLE] = background.surfaceStyle.persistedValue
+        this[CHAT_BACKGROUND_CARD_ALPHA] = background.cardAlpha
     }
 }

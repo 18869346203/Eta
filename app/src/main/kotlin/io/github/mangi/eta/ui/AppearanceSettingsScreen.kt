@@ -1,5 +1,18 @@
 package io.github.mangi.eta.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundStorage
+import io.github.mangi.eta.ui.screens.settings.ChatBackgroundSettingsSection
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -62,7 +75,60 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 @Composable
 internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
     val appearance = LocalAppearanceSettings.current
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val wallpaperMutex = remember { Mutex() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                wallpaperMutex.withLock {
+                    val path = runCatching { ChatBackgroundStorage.importWallpaper(context, uri) }.getOrNull()
+                    if (path == null) {
+                        Toast.makeText(context, "无法导入图片，请重试", Toast.LENGTH_SHORT).show()
+                    } else {
+                        runCatching {
+                            AppearanceSettingsRepository.update { current ->
+                                current.copy(chatBackground = current.chatBackground.copy(
+                                    type = ChatBackgroundType.CUSTOM_IMAGE,
+                                    customImagePath = path,
+                                ))
+                            }
+                        }.onFailure {
+                            runCatching {
+                                AppearanceSettingsRepository.update { current ->
+                                    current.copy(chatBackground = ChatBackgroundSettings())
+                                }
+                            }
+                            Toast.makeText(context, "背景设置保存失败，已恢复默认背景，请重新选择图片", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fun updateBackground(transform: (ChatBackgroundSettings) -> ChatBackgroundSettings) {
+        coroutineScope.launch {
+            AppearanceSettingsRepository.update { current ->
+                current.copy(chatBackground = transform(current.chatBackground))
+            }
+        }
+    }
+    fun resetBackground() {
+        coroutineScope.launch {
+            wallpaperMutex.withLock {
+                runCatching {
+                    AppearanceSettingsRepository.update { current ->
+                        current.copy(chatBackground = ChatBackgroundSettings())
+                    }
+                }.onSuccess {
+                    runCatching { ChatBackgroundStorage.clearCustomWallpaper(context) }
+                }.onFailure {
+                    Toast.makeText(context, "背景重置失败", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val chatBackground = appearance.chatBackground
     var scaleDraft by remember(appearance.interfaceScale) {
         mutableFloatStateOf(appearance.interfaceScale * 100f)
     }
@@ -192,6 +258,13 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     )
                 }
 
+                ChatBackgroundSettingsSection(
+                    settings = chatBackground,
+                    hasCustomWallpaper = !chatBackground.customImagePath.isNullOrBlank(),
+                    onUpdate = ::updateBackground,
+                    onPickCustomWallpaper = { picker.launch("image/*") },
+                    onResetDefault = ::resetBackground,
+                )
                 CouiPageBottomSpacer()
             }
 
@@ -326,6 +399,15 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                item(key = "appearance_chat_background") {
+                    ChatBackgroundSettingsSection(
+                        settings = chatBackground,
+                        hasCustomWallpaper = !chatBackground.customImagePath.isNullOrBlank(),
+                        onUpdate = ::updateBackground,
+                        onPickCustomWallpaper = { picker.launch("image/*") },
+                        onResetDefault = ::resetBackground,
+                    )
+                }
                 item(key = "appearance_interface") {
                     SmallTitle(text = stringResource(R.string.appearance_group_interface))
                     Card(
