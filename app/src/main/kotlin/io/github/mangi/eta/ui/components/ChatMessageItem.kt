@@ -107,8 +107,10 @@ import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.markdown.MarkdownTone
+import io.github.mangi.eta.ui.markdown.rich.LocalMarkdownMessageId
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownState
@@ -230,9 +232,12 @@ internal fun ChatMessageItem(
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
 ) {
-    when (message) {
-        is UserMessageUi -> CustomMessageActionsHost(
-            messageId = message.id,
+    CompositionLocalProvider(
+        LocalMarkdownMessageId provides message.id,
+    ) {
+        when (message) {
+            is UserMessageUi -> CustomMessageActionsHost(
+                messageId = message.id,
             text = AgentFileReferencePromptCodec.parse(message.content).request,
             enabled = messageActionsEnabled,
             onDelete = { onDeleteMessage(message.id) },

@@ -52,10 +52,6 @@ import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import io.github.mangi.eta.ui.markdown.rich.DocumentRevisionStore
-import io.github.mangi.eta.ui.markdown.rich.InteractiveFormStateStore
-import io.github.mangi.eta.ui.markdown.rich.LocalRichMarkdownHost
-import io.github.mangi.eta.ui.markdown.rich.RichMarkdownInteractionHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -70,6 +66,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import io.github.mangi.eta.ui.markdown.rich.DocumentRevisionStore
+import io.github.mangi.eta.ui.markdown.rich.InteractiveFormStateStore
+import io.github.mangi.eta.ui.markdown.rich.LocalRichMarkdownHost
+import io.github.mangi.eta.ui.markdown.rich.RichMarkdownInteractionHost
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -218,6 +218,8 @@ internal fun AgentChatBody(
 ) {
     // 轮次导航读全库用户消息：消息本身是分页加载的（128 条/页），按已加载消息切轮次会少算前面的轮。
     val context = LocalContext.current.applicationContext
+    val markdownRevisionStore = remember(conversationId) { DocumentRevisionStore() }
+    val markdownFormStateStore = remember(conversationId) { InteractiveFormStateStore() }
     var allTurns by remember(conversationId) { mutableStateOf<List<ChatTurnEntry>>(emptyList()) }
     LaunchedEffect(conversationId, isStreaming) {
         if (conversationId.isBlank()) return@LaunchedEffect
@@ -295,7 +297,20 @@ internal fun AgentChatBody(
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
         val customComposer = rememberTextFieldState(initialText = input)
         val customContinue = rememberCustomContinue(customComposer)
+        val richMarkdownHost = remember(conversationId, onSubmit, customComposer) {
+            RichMarkdownInteractionHost(
+                onSendPrompt = onSubmit,
+                onFillInput = { text ->
+                    customComposer.edit {
+                        replace(selection.min, selection.max, text)
+                    }
+                },
+                revisionStore = markdownRevisionStore,
+                formStateStore = markdownFormStateStore,
+            )
+        }
         CompositionLocalProvider(
+            LocalRichMarkdownHost provides richMarkdownHost,
             LocalCustomComposer provides customComposer,
             LocalCustomContinue provides customContinue,
         ) {

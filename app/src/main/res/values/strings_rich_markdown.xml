@@ -34,6 +34,7 @@
     <string name="rich_ui_required_hint">Please complete all required fields</string>
     <string name="rich_ui_input_placeholder">Enter text...</string>
     <string name="rich_ui_selected_count">%1$d selected</string>
+    <string name="rich_ui_local_only">Local mode. This form will not be sent to the conversation.</string>
 
     <!-- 二期：写作文档卡片与全屏编辑器（eta-doc） -->
     <string name="rich_doc_close">Close editor</string>

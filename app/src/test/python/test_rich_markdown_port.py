@@ -41,6 +41,18 @@ class RichMarkdownPortContract(unittest.TestCase):
             self.assertIn(f'{parser}(rawBody)?.let', section)
         self.assertIn('if (!isReallyClosed)', section)
 
+    def test_chat_host_is_scoped_to_real_composer_and_message_id(self):
+        components = ROOT / 'app/src/main/kotlin/io/github/mangi/eta/ui/components'
+        body = (components / 'AgentChatBody.kt').read_text()
+        item = (components / 'ChatMessageItem.kt').read_text()
+        self.assertIn('LocalRichMarkdownHost provides richMarkdownHost', body)
+        self.assertIn('customComposer.edit', body)
+        self.assertIn('LocalMarkdownMessageId provides message.id', item)
+        form = (MD / 'rich' / 'EtaInteractiveUiCard.kt').read_text()
+        self.assertIn('R.string.rich_ui_local_only', form)
+        self.assertIn('if (host == null)', form)
+        self.assertIn('host.onSendPrompt(summary)', form)
+
     def test_mermaid_assets_and_license_present(self):
         assets = ROOT / 'app/src/main/assets'
         for name in ('mermaid/mermaid.min.js', 'mermaid/mermaid_preview.html', 'licenses/mermaid-MIT.txt'):

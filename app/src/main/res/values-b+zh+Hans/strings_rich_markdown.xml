@@ -34,6 +34,7 @@
     <string name="rich_ui_required_hint">请先完成必填项</string>
     <string name="rich_ui_input_placeholder">请输入内容...</string>
     <string name="rich_ui_selected_count">已选 %1$d 项</string>
+    <string name="rich_ui_local_only">本地模式：此表单不会发送到当前对话。</string>
 
     <!-- 二期：写作文档卡片与全屏编辑器（eta-doc） -->
     <string name="rich_doc_close">关闭编辑</string>

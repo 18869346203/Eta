@@ -77,10 +77,11 @@ internal fun EtaInteractiveUiCard(
     val submitted = host?.formStateStore?.getSubmitted(formKey)
     var editingAgain by remember(formKey) { mutableStateOf(false) }
 
-    if (submitted != null && !editingAgain) {
+    val visibleSubmission = submitted
+    if (visibleSubmission != null && !editingAgain) {
         SubmittedFormCard(
             spec = spec,
-            summary = submitted.summaryText,
+            summary = visibleSubmission.summaryText,
             style = style,
             modifier = modifier,
             onReedit = { editingAgain = true },
@@ -91,7 +92,7 @@ internal fun EtaInteractiveUiCard(
     // 重新编辑时带回上次答案，否则铺默认值。
     val answers = remember(formKey, editingAgain) {
         mutableStateMapOf<String, List<String>>().apply {
-            val restored = if (editingAgain) submitted?.values else null
+            val restored = if (editingAgain) visibleSubmission?.values else null
             if (restored != null) putAll(restored) else seedAnswers(spec, this)
         }
     }
@@ -188,7 +189,14 @@ internal fun EtaInteractiveUiCard(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (host != null) {
+                if (host == null) {
+                    Text(
+                        text = stringResource(R.string.rich_ui_local_only),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                        color = style.secondaryColor,
+                    )
+
+                } else {
                     val summary = RichInteractionFormatter.formatFormSubmission(spec, answers)
                     val canSubmit = !missingRequired && summary.isNotBlank()
                     Text(
