@@ -657,6 +657,12 @@ private fun SettingsPageContent(
                     )
                     CouiIconDivider()
                     CouiPreference(
+                        title = "插件",
+                        icon = { CouiSettingsIcon(Icons.Rounded.Inventory2, SettingsIconColors.Green) },
+                        onClick = { onNavigate(AppRoute.Plugins) },
+                    )
+                    CouiIconDivider()
+                    CouiPreference(
                         title = stringResource(R.string.route_mcp_servers),
                         icon = {
                             CouiSettingsIcon(

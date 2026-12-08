@@ -200,7 +200,7 @@ internal class PluginManager private constructor(
             val prev = existing.firstOrNull { it.manifest.id == manifest.id }
             val newRecord = InstalledPluginRecord(
                 manifest = manifest,
-                enabled = prev?.enabled ?: true,
+                enabled = prev?.enabled ?: false,
                 disabledSurfaces = prev?.disabledSurfaces ?: emptySet(),
                 registeredTools = tools,
                 installedAtMs = System.currentTimeMillis(),

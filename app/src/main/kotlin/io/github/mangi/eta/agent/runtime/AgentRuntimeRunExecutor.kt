@@ -21,6 +21,8 @@ import io.github.mangi.eta.agent.subagent.SubagentExecutor
 import io.github.mangi.eta.agent.mcp.McpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpToolExecutor
 import io.github.mangi.eta.agent.mcp.RoutingToolExecutor
+import io.github.mangi.eta.agent.plugin.tool.PluginRunSnapshot
+import io.github.mangi.eta.agent.plugin.tool.PluginToolExecutor
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
 import io.github.mangi.eta.agent.skill.SkillCompatibilityChecker
 import io.github.mangi.eta.agent.skill.SkillContext
@@ -163,6 +165,10 @@ internal class AgentRuntimeRunExecutor(
                 }
             }
             val mcpTools = JSONArray().also(mcpSnapshot::appendModelTools)
+            val pluginSnapshot = if (request.operation == AgentRuntimeWire.OP_CHAT) {
+                runCatching { PluginRunSnapshot.load(appContext) }.getOrElse { PluginRunSnapshot.EMPTY }
+            } else PluginRunSnapshot.EMPTY
+            val pluginTools = JSONArray().also(pluginSnapshot::appendModelTools)
             val browserKey = AgentConversationIdentity.fromHandoff(request.handoff, request.runId)
             browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
             guiRun = guiControl.openRun(request.runId, runController) { status ->
@@ -239,9 +245,15 @@ internal class AgentRuntimeRunExecutor(
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
             )
+            val pluginExecutor = PluginToolExecutor(
+                appContext,
+                pluginSnapshot,
+                executor.terminalExecutionContext.userWorkspacePath,
+            )
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
                 mcp = McpToolExecutor(mcpSnapshot),
+                plugin = pluginExecutor,
             )
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)
@@ -296,6 +308,7 @@ internal class AgentRuntimeRunExecutor(
             )
             val runTools = buildRunTools(
                 mcpTools = mcpTools,
+                pluginTools = pluginTools,
                 subagentAllowed = subagentAllowed(),
                 includeHistoryTool = historyTool != null,
                 includeCharacterMemoryTools = characterMemoryTools != null && memoryEnabled,
@@ -518,11 +531,13 @@ internal class AgentRuntimeRunExecutor(
 
         internal fun buildRunTools(
             mcpTools: JSONArray,
+            pluginTools: JSONArray = JSONArray(),
             subagentAllowed: Boolean,
             includeHistoryTool: Boolean,
             includeCharacterMemoryTools: Boolean,
             isToolEnabled: (String) -> Boolean = Prefs::isToolEnabled,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
+            for (index in 0 until pluginTools.length()) tools.put(pluginTools.getJSONObject(index))
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
             if (includeCharacterMemoryTools) {

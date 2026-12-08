@@ -304,12 +304,20 @@ internal class McpToolExecutor(
 internal class RoutingToolExecutor(
     private val local: AgentModelClient.ToolExecutor,
     private val mcp: McpToolExecutor,
+    private val plugin: AgentModelClient.ToolExecutor? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
-    override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult =
-        if (mcp.contains(toolCall.name)) mcp.execute(toolCall) else local.execute(toolCall)
+    override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+        return when {
+            mcp.contains(toolCall.name) -> mcp.execute(toolCall)
+            (plugin as? io.github.mangi.eta.agent.plugin.tool.PluginToolExecutor)?.contains(toolCall.name) == true ->
+                plugin.execute(toolCall)
+            else -> local.execute(toolCall)
+        }
+    }
 
     override fun close() {
         runCatching { mcp.close() }
+        (plugin as? AutoCloseable)?.let { runCatching { it.close() } }
         (local as? AutoCloseable)?.let { runCatching { it.close() } }
     }
 }

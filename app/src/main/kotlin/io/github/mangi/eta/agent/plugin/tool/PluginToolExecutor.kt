@@ -56,9 +56,9 @@ internal class PluginRunSnapshot(
             val manager = PluginManager.get(context)
             manager.listPlugins()
                 .filter { it.enabled && !it.circuitBroken }
-                .forEach { rec ->
+                .forEach pluginLoop@{ rec ->
                     rec.registeredTools.forEach { decl ->
-                        if (projected.size >= MAX_PLUGIN_TOOLS) return@forEach
+                        if (projected.size >= MAX_PLUGIN_TOOLS) return@pluginLoop
                         projected += PluginRunTool(
                             modelName = modelToolName(rec.manifest.id, decl.name),
                             pluginId = rec.manifest.id,

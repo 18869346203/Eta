@@ -114,6 +114,9 @@ import io.github.mangi.eta.ui.screens.terminal.TerminalEntryScreen
 import io.github.mangi.eta.ui.screens.terminal.WorkspaceScreen
 import io.github.mangi.eta.ui.screens.tools.AgentToolsScreen
 import io.github.mangi.eta.ui.screens.tools.WebToolsSettingsScreen
+import io.github.mangi.eta.ui.screens.plugins.PluginListScreen
+import io.github.mangi.eta.ui.screens.plugins.PluginDetailScreen
+import io.github.mangi.eta.ui.screens.plugins.PluginPanelScreen
 import io.github.mangi.eta.ui.voice.SpeechOssScreen
 import io.github.mangi.eta.ui.voice.SpeechRecognitionScreen
 import io.github.mangi.eta.ui.voice.SpeechSettingsScreen
@@ -748,6 +751,29 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.Workspace>(swipeDismiss = activeSwipeDismiss) {
                         WorkspaceScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.Plugins>(swipeDismiss = activeSwipeDismiss) {
+                        PluginListScreen(
+                            context = context,
+                            onOpen = { pushRoute(AppRoute.PluginDetail(it)) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.PluginDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        PluginDetailScreen(
+                            context = context,
+                            pluginId = route.pluginId,
+                            onOpenPanel = { pushRoute(AppRoute.PluginPanel(route.pluginId, it)) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.PluginPanel>(swipeDismiss = activeSwipeDismiss) { route ->
+                        PluginPanelScreen(
+                            context = context,
+                            pluginId = route.pluginId,
+                            panelId = route.panelId,
+                            onBack = ::popRoute,
+                        )
                     }
                     entry<AppRoute.Settings>(swipeDismiss = activeSwipeDismiss) {
                         val answerInlineStyle = rememberMarkdownStyle(MarkdownTone.Answer).inline
