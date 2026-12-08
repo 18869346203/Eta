@@ -1,0 +1,142 @@
+{
+  "source": "3b378f331bda96ac99d1c30f9dcc8c5c9fd9e1dc",
+  "upstream_plugin_files": 22,
+  "jni_exports_checked": [
+    "nativeCreate",
+    "nativeDestroy",
+    "nativeSetTimeoutMs",
+    "nativeEval",
+    "nativeCheckSyntax"
+  ],
+  "files": [
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/connector/BuiltinConnectors.kt",
+      "source_identical": true,
+      "sha256": "5435347ad83f4f07c3675e54a1d44d47da884718bd91de8f535e55db107895e0"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/connector/CustomWebConnectorGenerator.kt",
+      "source_identical": true,
+      "sha256": "fdba4f55bf137e72f6e929f673de0c55423464e428bca2dbff0492775fc9cac4"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/js/PluginJsEngine.kt",
+      "source_identical": true,
+      "sha256": "b35b68fc6a584200e472efc3146142d275169e27b0e59d01dabbc8f90a609e41"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/js/QuickJsNativeBridge.kt",
+      "source_identical": false,
+      "sha256": "7cde19e1c2b777ca63e4051520018d73527972bd4317eceae4459cbe503587f4"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/model/PluginManifestParser.kt",
+      "source_identical": true,
+      "sha256": "60627bc0da60235c82ea9d68d525dc7b3b70d6237d04ac9d3b28a25e8160d822"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/model/PluginModels.kt",
+      "source_identical": true,
+      "sha256": "0cec56cedaac37f2293f4fc765bbf0a49d0be8aded1d42ccd7911fb6143c2488"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/model/PluginViewModels.kt",
+      "source_identical": false,
+      "sha256": "1eec7460a3ca15a5f635238bbb01c8d6e4daf4e097f2ee0ae91bf0961d3c56be"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/model/PluginViewParser.kt",
+      "source_identical": false,
+      "sha256": "06173790fa4ac1a8ab9be1dfe7a3a06ecc20bf4e14fb833ae705e22c81fadb34"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginAuthStore.kt",
+      "source_identical": true,
+      "sha256": "3bd2bb511c8615a226d5cf6bcd608f81a6099cd547945cfa5bd5659a8c114f66"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginHostBridge.kt",
+      "source_identical": false,
+      "sha256": "1846b576b128677b2563e9caaa7c8c7f8fbe770c70412fcd369c4fc0896b27c9"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginManager.kt",
+      "source_identical": true,
+      "sha256": "7263112a12949cf47eddc7d34d9e0fd04d624cd077d13c5628ddf36b00c8e220"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginPackageArchive.kt",
+      "source_identical": true,
+      "sha256": "231de583843a3ec1a368f15efc8e274dd90501cbf2a1b6f1d203fda1c0f97f1d"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginStorage.kt",
+      "source_identical": true,
+      "sha256": "88f6a106ec23ce81f3b9133eab323b9fe470555fe684f4c07a25e6553bad3bcb"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/runtime/PluginValidator.kt",
+      "source_identical": true,
+      "sha256": "8b585899c140fc4c26dcd8302ebe5c61206e3db09ef2f94a1a9e0a1b0fd70b9f"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/tool/AgentPluginToolCatalog.kt",
+      "source_identical": false,
+      "sha256": "e99219a78d80e15bcd6415768dd0a6fe9e274fb7d0cdfa2337fa43b2f73e2bac"
+    },
+    {
+      "path": "app/src/main/kotlin/io/github/mangi/eta/agent/plugin/tool/PluginToolExecutor.kt",
+      "source_identical": false,
+      "sha256": "4fe2c5110fae4ef58b20cf39a6820790a079ade834f83f58e8c301fec947ce5f"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/ConnectorTemplatesTest.kt",
+      "source_identical": true,
+      "sha256": "246a33116a422e4b91781ca8b470d4f0a099d12e192d370f4c3bb47aa3a90002"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/PluginHostBridgeTest.kt",
+      "source_identical": true,
+      "sha256": "dfd59fb689760561b246529cf04ed2d7df373038b096a120b75e1441a3950536"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/PluginManifestParserTest.kt",
+      "source_identical": true,
+      "sha256": "49e39c1fdad854b78647977b4f6d2e1406af63cdc9e239a8cbce7298351665e6"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/PluginPackageArchiveTest.kt",
+      "source_identical": true,
+      "sha256": "17a5dd0e98d501d78de8a896d7eeacbf6db12a4640ac66dd1330f5ab058439ec"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/PluginValidatorTest.kt",
+      "source_identical": true,
+      "sha256": "3115f790e715a2f1d1df6931e72b3bab3d36dbdec51bd7fa9b5f5288c410ac15"
+    },
+    {
+      "path": "app/src/test/kotlin/io/github/mangi/eta/agent/plugin/PluginViewParserTest.kt",
+      "source_identical": false,
+      "sha256": "728f73f0573e4d880b02ed29ab3c04cd7ba038f6fdbcf3983f7e84c8b638509b"
+    },
+    {
+      "path": "scripts/native/quickjs/eta_quickjs_jni.c",
+      "source_identical": true,
+      "sha256": "bd4061566dcc454b511635574bb709891ecdac37f4fb0e747d944b298731464c"
+    },
+    {
+      "path": "app/src/main/jniLibs/arm64-v8a/libeta_quickjs.so",
+      "source_identical": true,
+      "sha256": "e6a4bcb2289c4bd48027ce791fc648f01bc5f74377d131f13a20db7bdfd1e291"
+    },
+    {
+      "path": "app/src/main/assets/licenses/quickjs-ng-MIT.txt",
+      "source_identical": true,
+      "sha256": "96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171"
+    }
+  ],
+  "limits": [
+    "static audit only; no compilation or tests executed",
+    "upstream ELF has 4 KiB LOAD alignment; rebuild for 16 KiB"
+  ]
+}
