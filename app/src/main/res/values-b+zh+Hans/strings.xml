@@ -1954,4 +1954,7 @@
   <string name="crash_resume_dialog_title">检测到上次异常退出</string>
   <string name="crash_resume_dialog_summary">已保存本地诊断报告（%1$s），可复制或分享以协助排查。</string>
   <string name="crash_resume_dismiss">知道了</string>
+  <!-- 外观：消息时间显示开关 -->
+  <string name="appearance_message_timestamp">消息时间</string>
+  <string name="appearance_message_timestamp_summary">在每条消息气泡下方显示发送时间。</string>
 </resources>

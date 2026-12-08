@@ -985,6 +985,7 @@ internal class AgentAppState(
                                     content = "",
                                     isStreaming = true,
                                     renderMarkdown = false,
+                                    createdAtMillis = now,
                                 ),
                         ),
                     )
@@ -1072,6 +1073,7 @@ internal class AgentAppState(
                         content = "",
                         isStreaming = true,
                         renderMarkdown = false,
+                        createdAtMillis = archivedRun.createdAt,
                     ),
             )
         )

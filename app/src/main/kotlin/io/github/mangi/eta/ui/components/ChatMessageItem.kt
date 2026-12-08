@@ -155,6 +155,7 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import androidx.compose.ui.semantics.Role
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -508,6 +509,7 @@ private fun UserMessageBubble(
     val visiblePrompt = remember(message.content) {
         AgentFileReferencePromptCodec.parse(message.content)
     }
+    val showTimestamp = LocalAppearanceSettings.current.showMessageTimestamp
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val uiStyle = LocalUiStyle.current
     val overlayBubbleColor = when {
@@ -557,7 +559,7 @@ private fun UserMessageBubble(
             modifier = Modifier.padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (message.createdAtMillis > 0L) {
+            if (showTimestamp && message.createdAtMillis > 0L) {
                 Text(
                     text = remember(message.createdAtMillis) {
                         ConversationTimeLabels.rowLabel(message.createdAtMillis)
@@ -1427,6 +1429,19 @@ private fun AgentMessageBlock(
                     }
                 }
             }
+        }
+        // 助手消息的发送时间：与用户消息同一套口径（今天 HH:mm，本年带月日，跨年带年份）。
+        if (!assistantOverlay && LocalAppearanceSettings.current.showMessageTimestamp &&
+            message.createdAtMillis > 0L
+        ) {
+            Text(
+                text = remember(message.createdAtMillis) {
+                    ConversationTimeLabels.rowLabel(message.createdAtMillis)
+                },
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 6.dp, start = 6.dp),
+            )
         }
         if (showSelectionCopy) {
             SelectionCopyDialog(

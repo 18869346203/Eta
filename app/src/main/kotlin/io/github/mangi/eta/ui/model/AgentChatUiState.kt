@@ -85,6 +85,7 @@ data class AgentMessageUi(
     val selectedCandidate: Int = 0,
     /** 参考来源：正文保持干净，来源在气泡下方单独展示。 */
     val sources: List<MessageSourceUi> = emptyList(),
+    override val createdAtMillis: Long = 0L,
 ) : AgentChatMessageUi
 
 /** 一条参考来源的展示投影。 */

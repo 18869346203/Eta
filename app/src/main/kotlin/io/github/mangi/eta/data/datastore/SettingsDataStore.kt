@@ -222,6 +222,8 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_swipe_dismiss_enabled")
     private val APPEARANCE_PREDICTIVE_BACK_ENABLED =
         booleanPreferencesKey("appearance_predictive_back_enabled")
+    private val APPEARANCE_SHOW_MESSAGE_TIMESTAMP =
+        booleanPreferencesKey("appearance_show_message_timestamp")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     internal object DefaultUiStyleMigration : DataMigration<Preferences> {
@@ -451,6 +453,7 @@ internal object SettingsDataStore {
             ),
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
+            showMessageTimestamp = this[APPEARANCE_SHOW_MESSAGE_TIMESTAMP] ?: true,
         ),
     )
 
@@ -469,5 +472,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_TOP_BAR_BLUR_STYLE] = settings.topBarBlurStyle.persistedValue
         this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
+        this[APPEARANCE_SHOW_MESSAGE_TIMESTAMP] = settings.showMessageTimestamp
     }
 }

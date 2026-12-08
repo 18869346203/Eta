@@ -237,6 +237,8 @@ internal class AgentRunMessageProjector(
             content = delta,
             isStreaming = true,
             renderMarkdown = false,
+            // 流式首帧就记住时间：气泡底部要显示这条回复是什么时候开始的。
+            createdAtMillis = System.currentTimeMillis(),
         )
     }
 
@@ -787,7 +789,13 @@ internal class AgentRunMessageProjector(
             if (targetIndex < 0) {
                 val id = resultFallbackId(runId, messages)
                 return messages + if (notice == null) {
-                    AgentMessageUi(id = id, content = content, isStreaming = false, renderMarkdown = true)
+                    AgentMessageUi(
+                        id = id,
+                        content = content,
+                        isStreaming = false,
+                        renderMarkdown = true,
+                        createdAtMillis = System.currentTimeMillis(),
+                    )
                 } else {
                     SystemNoticeMessageUi(id, notice, detail)
                 }

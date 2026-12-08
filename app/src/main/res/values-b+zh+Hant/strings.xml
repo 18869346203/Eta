@@ -1467,4 +1467,7 @@
   <string name="crash_resume_dialog_title">偵測到上次異常結束</string>
   <string name="crash_resume_dialog_summary">已儲存本機診斷報告（%1$s），可複製或分享以協助排查。</string>
   <string name="crash_resume_dismiss">知道了</string>
+  <!-- 外觀：訊息時間顯示開關 -->
+  <string name="appearance_message_timestamp">訊息時間</string>
+  <string name="appearance_message_timestamp_summary">在每則訊息氣泡下方顯示傳送時間。</string>
 </resources>

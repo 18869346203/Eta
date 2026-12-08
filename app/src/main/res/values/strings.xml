@@ -1671,4 +1671,7 @@
   <string name="crash_resume_dialog_title">Previous unexpected exit detected</string>
   <string name="crash_resume_dialog_summary">A diagnostic report was saved locally (%1$s). Copy or share it to help troubleshoot.</string>
   <string name="crash_resume_dismiss">Dismiss</string>
+  <!-- 外观：消息时间显示开关 -->
+  <string name="appearance_message_timestamp">Message timestamps</string>
+  <string name="appearance_message_timestamp_summary">Show the send time under each message bubble.</string>
 </resources>
