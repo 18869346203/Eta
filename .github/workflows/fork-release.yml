@@ -35,7 +35,10 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: 记录实际构建提交
+        run: echo "Checked out $(git rev-parse HEAD) for ${{ inputs.ref || github.ref }}"
 
       - name: 配置 JDK 25
         uses: actions/setup-java@v4
@@ -68,7 +71,7 @@ jobs:
           echo "${{ secrets.ETA_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/eta-signing.jks"
           ls -l "$RUNNER_TEMP/eta-signing.jks"
 
-      - name: 构建 Release APK
+      - name: 构建原包名与共存版 Release APK
         shell: bash
         env:
           ETA_RELEASE_STORE_FILE: ${{ runner.temp }}/eta-signing.jks
@@ -77,28 +80,36 @@ jobs:
           ETA_RELEASE_KEY_PASSWORD: ${{ secrets.ETA_KEY_PASSWORD }}
         run: >-
           ./gradlew --no-daemon --no-configuration-cache
-          "-Peta.buildMetadata=${GITHUB_SHA::7}"
+          "-Peta.buildMetadata=$(git rev-parse --short=7 HEAD)"
           "-Peta.forkVersion=${{ inputs.forkVersion || '0' }}"
-          :app:assembleRelease
+          :app:assembleRelease :app:assembleCoexistRelease
 
-      - name: 整理产物
-        id: apk
+      - name: 校验并整理双包名产物
         shell: bash
         run: |
-          shopt -s nullglob
-          apks=(app/build/outputs/apk/release/Eta-v*.apk)
-          if [[ ${#apks[@]} -ne 1 ]]; then
-            echo "::error::Release APK 数量异常（${#apks[@]}）"
-            ls -R app/build/outputs || true
-            exit 1
-          fi
-          echo "path=${apks[0]}" >> "$GITHUB_OUTPUT"
-          ls -l "${apks[0]}"
+          set -euo pipefail
+          mkdir -p dist
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          declare -A expected=( [release]=io.github.mangi.eta [coexistRelease]=io.github.mangi.eta.coexist )
+          for variant in release coexistRelease; do
+            mapfile -t apks < <(find "app/build/outputs/apk/$variant" -maxdepth 1 -type f -name '*.apk')
+            if [[ ${#apks[@]} -ne 1 ]]; then
+              echo "::error::$variant APK count ${#apks[@]} (expected exactly one)"
+              ls -R app/build/outputs || true
+              exit 1
+            fi
+            apk="${apks[0]}"
+            package=$("$build_tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            [[ "$package" == "${expected[$variant]}" ]] || { echo "::error::wrong package for $variant: $package"; exit 1; }
+            "$build_tools/apksigner" verify --verbose "$apk"
+            cp "$apk" "dist/Eta-Fusion-$variant.apk"
+            sha256sum "dist/Eta-Fusion-$variant.apk"
+          done
 
-      - name: 上传 APK
+      - name: 上传双包名 APK
         uses: actions/upload-artifact@v4
         with:
-          path: ${{ steps.apk.outputs.path }}
-          archive: false
+          name: eta-fusion-release-both
+          path: dist/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

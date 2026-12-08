@@ -38,10 +38,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <permission
-        android:name="io.github.mangi.eta.permission.CONTROL_ACCESSIBILITY_PROTECTION"
+        android:name="${etaPackage}.permission.CONTROL_ACCESSIBILITY_PROTECTION"
         android:protectionLevel="signature" />
 
-    <uses-permission android:name="io.github.mangi.eta.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
+    <uses-permission android:name="${etaPackage}.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
 
     <queries>
         <package android:name="com.google.android.googlequicksearchbox" />
@@ -55,6 +55,7 @@
     </queries>
 
     <application
+        android:label="@string/app_name"
         android:name=".EtaApp"
         android:allowBackup="false"
         android:description="@string/xposed_description"
@@ -190,7 +191,7 @@
 
         <provider
             android:name=".agent.accessibility.AgentAccessibilityHealthProvider"
-            android:authorities="io.github.mangi.eta.accessibility.health"
+            android:authorities="${etaPackage}.accessibility.health"
             android:exported="true"
             android:grantUriPermissions="false"
             android:permission="android.permission.MANAGE_ACCESSIBILITY" />
@@ -200,7 +201,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:taskAffinity="io.github.mangi.eta.supplement"
+            android:taskAffinity="${etaPackage}.supplement"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- 离线语音：独立进程，避免 native 崩溃影响主进程。 -->

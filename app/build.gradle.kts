@@ -48,7 +48,7 @@ android {
         val forkVersion = (providers.gradleProperty("eta.forkVersion").orNull ?: "0").toIntOrNull() ?: 0
         versionCode = 2026112100 + forkVersion
         // fork 序号也参与「检查更新」比较：上游版本相同时靠它判断本 fork 是否有新版。
-        versionName = "3.4.4-fork.$forkVersion"
+        versionName = "4.1.0-fusion.$forkVersion"
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
@@ -75,7 +75,9 @@ android {
             isPseudoLocalesEnabled = true
         }
         release {
-            versionNameSuffix = buildMetadataSuffix
+            manifestPlaceholders["etaPackage"] = "io.github.mangi.eta"
+            buildConfigField("String", "ETA_PACKAGE", "\"io.github.mangi.eta\"")
+            versionNameSuffix = "-release" + buildMetadataSuffix
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -83,6 +85,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("coexistRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".coexist"
+            manifestPlaceholders["etaPackage"] = "io.github.mangi.eta.coexist"
+            buildConfigField("String", "ETA_PACKAGE", "\"io.github.mangi.eta.coexist\"")
+            versionNameSuffix = "-coexist-release" + buildMetadataSuffix
+            signingConfig = signingConfigs.findByName("release")
+            matchingFallbacks += listOf("release")
         }
     }
 
