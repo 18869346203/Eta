@@ -21,6 +21,9 @@ internal data class AppLatestRelease(
  * 按数值比较，否则按字符串比较。当前版本的构建类型后缀（-debug）与 CI 构建元数据（+提交号）不参与比较。
  * 所有网络与响应错误统一抛 [IOException]，由调用方提示。
  */
+/** GitHub API 限流或暂时不可用：调用方应提示「稍后再试」，而不是笼统的检查失败。 */
+internal class UpdateCheckRateLimitedException(message: String) : IOException(message)
+
 internal object AppUpdateChecker {
 
     /**
@@ -67,6 +70,10 @@ internal object AppUpdateChecker {
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
+                // 403（未认证共享 IP 限流）/ 429（限流）/ 5xx：都属于「暂时查不了」，单独抛类型
+                if (response.code == 403 || response.code == 429 || response.code >= 500) {
+                    throw UpdateCheckRateLimitedException("HTTP ${'$'}{response.code}")
+                }
                 throw IOException(
                     AppStrings.get(
                         R.string.update_err_github_release_http,

@@ -1941,4 +1941,5 @@
   <string name="link_open_app_not_found">未找到可打开该链接的应用</string>
   <string name="link_open_blocked">已拦截不安全或无效的链接协议</string>
   <string name="link_copied_toast">已复制链接</string>
+  <string name="update_err_rate_limited">GitHub 接口限流，请稍后再试</string>
 </resources>

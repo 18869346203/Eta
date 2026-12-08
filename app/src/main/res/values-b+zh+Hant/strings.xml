@@ -1454,4 +1454,5 @@
   <string name="link_open_app_not_found">找不到可開啟此連結的應用程式</string>
   <string name="link_open_blocked">已攔截不安全或無效的連結通訊協定</string>
   <string name="link_copied_toast">已複製連結</string>
+  <string name="update_err_rate_limited">GitHub 介面限流，請稍後再試</string>
 </resources>

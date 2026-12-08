@@ -278,11 +278,18 @@ private fun SettingsPageContent(
         if (!checkingUpdate) {
             checkingUpdate = true
             coroutineScope.launch {
-                val release = runCatching {
+                val outcome = runCatching {
                     withContext(Dispatchers.IO) { AppUpdateChecker.fetchLatest() }
-                }.getOrNull()
+                }
+                val release = outcome.getOrNull()
                 checkingUpdate = false
                 when {
+                    release == null && outcome.exceptionOrNull() is io.github.mangi.eta.data.update.UpdateCheckRateLimitedException ->
+                        Toast.makeText(
+                            context.applicationContext,
+                            context.getString(R.string.update_err_rate_limited),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     release == null -> Toast.makeText(
                         context.applicationContext,
                         context.getString(R.string.ui_update_check_failed),

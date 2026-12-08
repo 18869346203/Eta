@@ -1658,4 +1658,5 @@
   <string name="link_open_app_not_found">No installed app found to handle this link</string>
   <string name="link_open_blocked">Blocked unsupported or unsafe link protocol</string>
   <string name="link_copied_toast">Link copied</string>
+  <string name="update_err_rate_limited">GitHub API is rate limited, try again later</string>
 </resources>
