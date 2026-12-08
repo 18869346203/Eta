@@ -102,7 +102,7 @@ internal fun PluginDetailScreen(context: Context, pluginId: String, onOpenPanel:
             }
         }
         plugin.manifest.contributes.panels.forEach { panel -> item { BasicComponent(title = panel.title, onClick = { onOpenPanel(panel.id) }) } }
-        item { BasicComponent(text = "卸载插件", onClick = { scope.launch(Dispatchers.IO) { manager.uninstall(pluginId) } }) }
+        item { BasicComponent(title = "卸载插件", onClick = { scope.launch(Dispatchers.IO) { manager.uninstall(pluginId) } }) }
     }
 }
 
