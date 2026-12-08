@@ -264,6 +264,32 @@ internal class AgentLocalTools(
                     textResult(openUri(args))
                 }
                 "browser_use" -> browserUse(args, toolCall.id)
+                "download_url" -> {
+                    if (!browserToolsEnabled()) {
+                        textResult(errorResult("BROWSER_TOOLS_DISABLED", "请先启用网页搜索、读取与浏览器工具"))
+                    } else {
+                        val targetUrl = args.optString("url").trim()
+                        if (targetUrl.isBlank()) {
+                            textResult(errorResult("INVALID_ARGUMENT", "url 不能为空"))
+                        } else {
+                            val payload = runCatching {
+                                io.github.mangi.eta.agent.web.AuthenticatedDownload.download(
+                                    context = context,
+                                    url = targetUrl,
+                                    referer = args.optString("referer").takeIf { it.isNotBlank() },
+                                    useBrowserCookie = args.optBoolean("use_browser_cookie", true),
+                                    saveAs = args.optString("save_as").takeIf { it.isNotBlank() },
+                                )
+                            }.getOrElse { failure ->
+                                org.json.JSONObject()
+                                    .put("ok", false)
+                                    .put("code", "DOWNLOAD_FAILED")
+                                    .put("message", failure.message ?: "下载失败")
+                            }
+                            textResult(payload.toString())
+                        }
+                    }
+                }
                 "web_search", "image_search", "fetch_url" -> {
                     if (!browserToolsEnabled()) textResult(errorResult("BROWSER_TOOLS_DISABLED", "请先启用网页搜索、读取与浏览器工具"))
                     else textResult(webTools.execute(toolCall.name, args))
