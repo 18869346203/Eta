@@ -44,7 +44,8 @@ internal object AgentTaskListToolCatalog {
                 name = TOOL_NAME,
                 description = "创建或更新当前多步骤任务的实时进度清单。" +
                     "当需要执行 3 步及以上连续工具操作时，先调用本工具建立待办步骤，" +
-                    "每推进关键阶段或结束时更新各步骤状态，客户端会在底部固定进度条展示并在结束后自动归档。",
+                    "每推进关键阶段或结束时更新各步骤状态；客户端会在工作过程时间线显示可展开的进度清单。" +
+                    "清单是模型报告的进度，不代表对应操作已实际成功。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put("properties", properties)

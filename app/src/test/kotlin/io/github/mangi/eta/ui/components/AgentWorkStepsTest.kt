@@ -26,6 +26,17 @@ class AgentWorkStepsTest {
     }
 
     @Test
+    fun consecutiveTaskListSnapshotsRemainSeparateTimelineEntries() {
+        val steps = listOf(
+            tool("task-1", "update_task_list"),
+            tool("task-2", "update_task_list"),
+        ).toWorkSteps()
+
+        assertEquals(2, steps.size)
+        assertTrue(steps.all { it is AgentWorkStep.Single })
+    }
+
+    @Test
     fun thinkingBreaksToolGroup() {
         val steps = listOf(
             tool("t1", "read_file"),

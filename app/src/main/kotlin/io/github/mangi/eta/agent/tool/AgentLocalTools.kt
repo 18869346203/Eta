@@ -19,6 +19,8 @@ import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
 import io.github.mangi.eta.agent.web.AgentWebTools
+import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
+import io.github.mangi.eta.agent.tasklist.TaskListToolExecutor
 import io.github.mangi.eta.agent.web.WebHttpTransport
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.AgentSensitiveToolPolicy
@@ -237,6 +239,7 @@ internal class AgentLocalTools(
                 }
             }
             when (toolCall.name) {
+                AgentTaskListToolCatalog.TOOL_NAME -> TaskListToolExecutor.execute(args)
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> {

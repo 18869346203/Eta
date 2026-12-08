@@ -36,6 +36,7 @@ class AgentToolCatalogTest {
         assertFalse("web_search" in base)
         assertFalse("fetch_url" in base)
         assertFalse("terminal" in base)
+        assertEquals(1, base.count { it == "update_task_list" })
 
         variants.forEach { variant ->
             val names = AgentToolCatalog.build(
@@ -47,6 +48,19 @@ class AgentToolCatalogTest {
             assertEquals("$label must not contain duplicate tools", names.size, names.toSet().size)
             assertEquals("$label must be an exact union", baseTools + variant.addedTools, names.toSet())
         }
+    }
+
+    @Test
+    fun disabledTaskListToolIsFilteredLikeOtherLocalTools() {
+        val enabled = AgentToolCatalog.build(terminalTools = false, browserTools = false)
+        val disabled = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            disabledTools = setOf("update_task_list"),
+        )
+
+        assertTrue("update_task_list" in enabled.toolNames())
+        assertFalse("update_task_list" in disabled.toolNames())
     }
 
     @Test

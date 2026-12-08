@@ -52,6 +52,9 @@ import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
+import io.github.mangi.eta.agent.tasklist.TaskListItemStatus
+import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +110,24 @@ internal fun ToolActivityRow(
 ) {
     val running = message.status == ToolActivityStatusUi.Running
     val elapsedSeconds = rememberRunningSeconds(message.id, running)
+    val decodedTaskList = if (message.toolName == AgentTaskListToolCatalog.TOOL_NAME) {
+        remember(message.command) { TaskListSnapshot.decode(message.command) }
+    } else {
+        null
+    }
+    if (decodedTaskList != null) {
+        TaskListActivityRow(
+            snapshot = decodedTaskList,
+            running = running,
+            messageId = message.id,
+            modifier = modifier,
+        )
+        return
+    }
+    // A malformed/legacy task-list command must not be rendered as a shell command.
+    val displayCommand = message.command.takeUnless {
+        message.toolName == AgentTaskListToolCatalog.TOOL_NAME
+    }
     if (message.toolName == AgentSubagentToolCatalog.TOOL_NAME) {
         val snapshot = remember(message.command, message.argumentsSummary, message.resultSummary, message.status) {
             SubagentActivitySnapshot.decode(message.command) ?: SubagentActivitySnapshot(
@@ -151,7 +172,7 @@ internal fun ToolActivityRow(
     val subtitle = browserLine ?: outcome
     // 结果只有一行且已作为结论显示时，展开不会带来新信息，不提供展开入口。
     val resultDetail = message.resultSummary?.trim()?.takeIf { it.isNotEmpty() && it != outcome }
-    val hasDetail = !message.command.isNullOrBlank() ||
+    val hasDetail = !displayCommand.isNullOrBlank() ||
         resultDetail != null ||
         showBrowserShortcut
 
@@ -234,6 +255,7 @@ internal fun ToolActivityRow(
         ) {
             ToolActivityDetail(
                 message = message,
+                command = displayCommand,
                 browserSnapshot = browserSnapshot,
                 showBrowserShortcut = showBrowserShortcut,
                 onOpenBrowser = onOpenBrowser,
@@ -345,8 +367,84 @@ internal fun ToolGroupRow(
 }
 
 @Composable
+private fun TaskListActivityRow(
+    snapshot: TaskListSnapshot,
+    running: Boolean,
+    messageId: String,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by rememberSaveable(messageId) { mutableStateOf(false) }
+    val onExpandItem = LocalOnChatItemExpand.current
+    val summary = stringResource(R.string.task_list_archived_summary, snapshot.completedCount, snapshot.totalCount) +
+        snapshot.title?.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = WorkRowHeight)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                    val next = !expanded
+                    if (next) onExpandItem()
+                    expanded = next
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShimmerText(
+                text = summary,
+                active = running,
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp),
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.56f),
+                modifier = Modifier.weight(1f),
+            )
+            ExpandChevron(
+                expanded = expanded,
+                contentDescription = stringResource(
+                    if (expanded) R.string.task_list_collapse else R.string.task_list_expand,
+                ),
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = ExpandDownEnter,
+            exit = CollapseUpExit,
+        ) {
+            Column(
+                modifier = Modifier.padding(start = WorkGutterWidth + WorkGutterGap, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                snapshot.items.forEach { item ->
+                    val marker = when (item.status) {
+                        TaskListItemStatus.COMPLETED -> "✓"
+                        TaskListItemStatus.IN_PROGRESS -> "•"
+                        TaskListItemStatus.FAILED -> "!"
+                        TaskListItemStatus.PENDING -> "○"
+                    }
+                    val color = when (item.status) {
+                        TaskListItemStatus.FAILED -> StatusError
+                        TaskListItemStatus.PENDING -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        else -> MiuixTheme.colorScheme.onSurface
+                    }
+                    Text(
+                        text = "$marker ${item.title}" + item.detail?.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty(),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = color,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ToolActivityDetail(
     message: ToolActivityMessageUi,
+    command: String?,
     browserSnapshot: BrowserSessionSnapshot?,
     showBrowserShortcut: Boolean,
     onOpenBrowser: () -> Unit,
@@ -357,8 +455,8 @@ private fun ToolActivityDetail(
             .padding(top = 2.dp, bottom = 8.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!message.command.isNullOrBlank()) {
-            ToolCommandBlock(command = message.command, context = message.argumentsSummary)
+        if (!command.isNullOrBlank()) {
+            ToolCommandBlock(command = command, context = message.argumentsSummary)
         }
         val result = message.resultSummary?.takeIf(String::isNotBlank)
         if (result != null) {

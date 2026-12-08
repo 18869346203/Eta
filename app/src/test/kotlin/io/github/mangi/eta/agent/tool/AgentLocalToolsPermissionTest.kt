@@ -432,6 +432,21 @@ class AgentLocalToolsPermissionTest {
     }
 
     @Test
+    fun taskListDispatchPreservesExecutorCommand() {
+        tools(rootAvailable = { true }).use { localTools ->
+            val result = localTools.execute(
+                AgentModelClient.ToolCall(
+                    id = "task-list",
+                    name = "update_task_list",
+                    argumentsJson = """{"title":"Work","items":[{"title":"A","status":"completed"}]}""",
+                ),
+            )
+            assertTrue(JSONObject(result.content).getBoolean("ok"))
+            assertEquals("Work", io.github.mangi.eta.agent.tasklist.TaskListSnapshot.decode(result.command)?.title)
+        }
+    }
+
+    @Test
     fun disabledIndividualToolReturnsToolDisabledErrorCode() {
         val tools = AgentLocalTools(
             context = RuntimeEnvironment.getApplication() as Context,
