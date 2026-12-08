@@ -148,7 +148,7 @@ internal object CrashReportStore {
         runCatching {
             val reports = crashDir(context).listFiles().orEmpty()
             val exports = File(context.cacheDir, "diagnostics").listFiles().orEmpty()
-            (reports + exports).forEach { check(it.delete()) }
+            (reports.asList() + exports.asList()).forEach { file -> check(file.delete()) }
             synchronized(breadcrumbs) { breadcrumbs.clear() }
             true
         }.getOrDefault(false)
