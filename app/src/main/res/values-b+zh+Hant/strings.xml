@@ -1455,4 +1455,16 @@
   <string name="link_open_blocked">已攔截不安全或無效的連結通訊協定</string>
   <string name="link_copied_toast">已複製連結</string>
   <string name="update_err_rate_limited">GitHub 介面限流，請稍後再試</string>
+  <!-- 崩潰自救：:crash 獨立行程的原生頁面 + 啟動復原提示 -->
+  <string name="crash_page_title">Eta 意外停止</string>
+  <string name="crash_page_subtitle">已儲存本機診斷報告，請複製或分享到回饋管道，方便儘快修復。</string>
+  <string name="crash_page_default_headline">程序意外崩潰</string>
+  <string name="crash_action_copy">複製診斷報告</string>
+  <string name="crash_action_share">分享記錄檔</string>
+  <string name="crash_action_restart">重新啟動應用程式</string>
+  <string name="crash_copied_toast">診斷報告已複製</string>
+  <string name="crash_share_failed">無法分享記錄檔</string>
+  <string name="crash_resume_dialog_title">偵測到上次異常結束</string>
+  <string name="crash_resume_dialog_summary">已儲存本機診斷報告（%1$s），可複製或分享以協助排查。</string>
+  <string name="crash_resume_dismiss">知道了</string>
 </resources>

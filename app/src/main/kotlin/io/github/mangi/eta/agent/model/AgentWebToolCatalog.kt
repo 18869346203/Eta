@@ -19,7 +19,7 @@ internal object AgentWebToolCatalog {
         ))
         tools.put(AgentToolSchema.function(
             name = "image_search",
-            description = "搜索公开网页图片或插画，直接返回可用图片直链、缩略图兜底链接、防盗链 referer、来源站点与尺寸比例。若用户在内置浏览器已登录 Pixiv 且指定 source=\"pixiv\"，可拉取作品标题、画师和热度。拿到结果后请用 `eta-gallery`（`layout: \"stack\"`）展示给用户。",
+            description = "搜索公开网页图片或插画，直接返回可用图片直链、缩略图兜底链接、防盗链 referer、来源站点与尺寸比例。仅用于查找网络上已存在的图片，本工具不生成图片；用户要求画图、改图或换风格时才用 generate_image。若用户在内置浏览器已登录 Pixiv 且指定 source=\"pixiv\"，可拉取作品标题、画师和热度。拿到结果后请用 `eta-gallery`（`layout: \"stack\"`）展示给用户。",
             parameters = JSONObject()
                 .put("type", "object")
                 .put("properties", JSONObject()

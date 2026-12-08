@@ -6,6 +6,11 @@
     <cache-path
         name="shared_images"
         path="shared_images/" />
+    <!-- 崩溃诊断包落在 cacheDir/diagnostics/，分享时必须被 FileProvider 覆盖，
+         否则 createShareDiagnosticIntent 抛 IllegalArgumentException: Failed to find configured root。 -->
+    <cache-path
+        name="diagnostics"
+        path="diagnostics/" />
     <!-- 助手产出常落在 files/ 下（如 terminal-user/workspace） -->
     <files-path
         name="app_files"

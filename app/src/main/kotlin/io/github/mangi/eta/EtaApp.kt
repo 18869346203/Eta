@@ -12,6 +12,7 @@ import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
@@ -48,13 +49,21 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
 
     override fun onCreate() {
         super.onCreate()
+        // 崩溃自救页跑在独立 :crash 进程：只需要字符串表，绝不初始化运行时、不碰备份还原，
+        // 否则主进程刚崩就被自救页的初始化再拖崩一次。
+        if (Application.getProcessName().endsWith(CRASH_PROCESS_SUFFIX)) {
+            AppStrings.init(this)
+            return
+        }
         // 全量备份还原必须在 Room / DataStore 打开前落地，否则打开的是旧库。
         runCatching { io.github.mangi.eta.data.repository.EtaFullBackupArchive.applyPendingRestore(this) }
         AppStrings.init(this)
+        CrashReportStore.install(this)
         Prefs.initLocal(this)
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
             return
         }
+        CrashReportStore.checkSystemExitCrash(this)
         TerminalRuntime.initialize(this)
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
@@ -139,6 +148,9 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
     }
 
     companion object {
+        /** 崩溃自救页所在的独立进程后缀；该进程不初始化任何运行时。 */
+        private const val CRASH_PROCESS_SUFFIX = ":crash"
+
         @Volatile
         var serviceInstance: XposedService? = null
             private set

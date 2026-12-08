@@ -60,7 +60,7 @@ internal object ImageGenToolCatalog {
         target.put(
             AgentToolSchema.function(
                 name = TOOL_NAME,
-                description = "使用用户已配置的 AI 生图模型根据提示词生成新图片，或基于参考图进行图像编辑与风格迁移。生成的图片会直接展示在聊天界面中，无需在回复中伪造图片链接。",
+                description = "使用用户已配置的 AI 生图模型根据提示词生成新图片，或基于参考图进行图像编辑与风格迁移。生成的图片会直接展示在聊天界面中，无需在回复中伪造图片链接。仅在用户要求“画一张 / 生成图片 / 改这张图 / 换风格”时使用；用户要“找图 / 搜图 / 有没有这张壁纸 / 来几张 XX 的图”时属于检索已有图片，必须改用 image_search，不要用本工具凭空生成。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put("properties", properties)

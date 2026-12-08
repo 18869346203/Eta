@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -13,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,6 +74,8 @@ import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.core.CrashReportStore
+import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
@@ -207,6 +212,18 @@ fun AgentAppRoot(
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
     val appViewModel = viewModel<AgentAppViewModel>()
     val agentState = appViewModel.state
+    // 崩溃自救：上次异常退出留下的未读报告，进 App 后提示一次（复制 / 分享 / 知道了）。
+    var unreadCrash by remember { mutableStateOf<CrashReportSummary?>(null) }
+    var retainedCrash by remember { mutableStateOf<CrashReportSummary?>(null) }
+    if (unreadCrash != null) retainedCrash = unreadCrash
+    LaunchedEffect(Unit) {
+        unreadCrash = withContext(Dispatchers.IO) { CrashReportStore.peekUnreadCrash(context) }
+    }
+    LaunchedEffect(backStack.lastOrNull()) {
+        backStack.lastOrNull()?.let { route ->
+            CrashReportStore.recordRoute(route::class.simpleName.orEmpty())
+        }
+    }
     val skills = appViewModel.skills
     val skillMarketStore = remember(context) { SkillMarketStore(context, uiScope) }
     val memory = appViewModel.memory
@@ -1124,6 +1141,37 @@ fun AgentAppRoot(
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
+            val activeCrash = unreadCrash ?: retainedCrash
+            CouiConfirmDialog(
+                visible = unreadCrash != null,
+                title = stringResource(R.string.crash_resume_dialog_title),
+                message = activeCrash?.let { crash ->
+                    stringResource(R.string.crash_resume_dialog_summary, crash.headline)
+                },
+                confirmText = stringResource(R.string.crash_action_copy),
+                cancelText = stringResource(R.string.crash_resume_dismiss),
+                onConfirm = {
+                    val report = activeCrash
+                    if (report != null) {
+                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                            ClipData.newPlainText("Eta Crash Report", report.reportText),
+                        )
+                        Toast.makeText(
+                            context.applicationContext,
+                            context.getString(R.string.crash_copied_toast),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    CrashReportStore.markUnreadCrashHandled(context)
+                    unreadCrash = null
+                },
+                onDismissRequest = {
+                    CrashReportStore.markUnreadCrashHandled(context)
+                    unreadCrash = null
+                },
+                onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
+            )
+
             var retainedNotice by remember { mutableStateOf<String?>(null) }
             characterStore.notice?.let { retainedNotice = it }
             CouiNoticeDialog(
@@ -1253,6 +1301,102 @@ fun AgentAppRoot(
         }
         AppearanceUiStyle.MIUIX -> {
             val sceneBackdrop = currentGlassOverlayBackdrop()
+            val activeCrash = unreadCrash ?: retainedCrash
+            GlassDialog(
+                show = unreadCrash != null,
+                backdrop = sceneBackdrop,
+                title = stringResource(R.string.crash_resume_dialog_title),
+                summary = activeCrash?.let { crash ->
+                    stringResource(R.string.crash_resume_dialog_summary, crash.headline)
+                },
+                onDismissRequest = {
+                    CrashReportStore.markUnreadCrashHandled(context)
+                    unreadCrash = null
+                },
+                onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassDialogButton(
+                        onClick = {
+                            val report = activeCrash ?: return@GlassDialogButton
+                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                ClipData.newPlainText("Eta Crash Report", report.reportText),
+                            )
+                            Toast.makeText(
+                                context.applicationContext,
+                                context.getString(R.string.crash_copied_toast),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            CrashReportStore.markUnreadCrashHandled(context)
+                            unreadCrash = null
+                        },
+                        role = GlassDialogButtonRole.Normal,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.crash_action_copy),
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            val report = activeCrash ?: return@GlassDialogButton
+                            val shareIntent = CrashReportStore.createShareDiagnosticIntent(context, report.reportText)
+                            if (shareIntent != null) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            shareIntent,
+                                            context.getString(R.string.crash_action_share),
+                                        ),
+                                    )
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context.applicationContext,
+                                        context.getString(R.string.crash_share_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            } else {
+                                Toast.makeText(
+                                    context.applicationContext,
+                                    context.getString(R.string.crash_share_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            CrashReportStore.markUnreadCrashHandled(context)
+                            unreadCrash = null
+                        },
+                        role = GlassDialogButtonRole.Normal,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.crash_action_share),
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            CrashReportStore.markUnreadCrashHandled(context)
+                            unreadCrash = null
+                        },
+                        role = GlassDialogButtonRole.Normal,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.crash_resume_dismiss),
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
             var retainedNotice by remember { mutableStateOf<String?>(null) }
             characterStore.notice?.let { retainedNotice = it }
             GlassDialog(
